@@ -1,0 +1,568 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ═══════════════════════════════════════════════
+   LUX UI DESIGN SYSTEM — TOKENS LIGHT
+═══════════════════════════════════════════════ */
+:root {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'DM Mono', monospace;
+
+  /* Backgrounds */
+  --bg-base:        #F2F2F7;
+  --bg-surface:     rgba(255,255,255,0.82);
+  --bg-surface-alt: rgba(255,255,255,0.60);
+  --bg-card:        rgba(255,255,255,0.90);
+  --bg-sheet:       rgba(255,255,255,0.96);
+  --bg-overlay:     rgba(0,0,0,0.36);
+
+  /* Text */
+  --text-primary:   #0A0A0F;
+  --text-secondary: #636370;
+  --text-tertiary:  #AEAEB8;
+  --text-inverse:   #FFFFFF;
+  --text-link:      #006FE6;
+
+  /* Border */
+  --border-subtle:  rgba(0,0,0,0.07);
+  --border-default: rgba(0,0,0,0.13);
+  --border-strong:  rgba(0,0,0,0.24);
+
+  /* Accents */
+  --accent-blue:       #006FE6;
+  --accent-blue-bg:    rgba(0,111,230,0.10);
+  --accent-blue-mid:   #0055B3;
+  --accent-indigo:     #5856D6;
+  --accent-indigo-bg:  rgba(88,86,214,0.10);
+  --accent-green:      #30D158;
+  --accent-green-bg:   rgba(48,209,88,0.12);
+  --accent-orange:     #FF9F0A;
+  --accent-orange-bg:  rgba(255,159,10,0.12);
+  --accent-red:        #FF3B30;
+  --accent-red-bg:     rgba(255,59,48,0.12);
+  --accent-pink:       #FF2D55;
+  --accent-pink-bg:    rgba(255,45,85,0.10);
+  --accent-teal:       #32ADE6;
+  --accent-teal-bg:    rgba(50,173,230,0.10);
+
+  /* Tinted backgrounds (used in profile badges etc) */
+  --bg-tinted-blue:    rgba(0,111,230,0.09);
+  --bg-tinted-indigo:  rgba(88,86,214,0.09);
+  --bg-tinted-green:   rgba(48,209,88,0.09);
+  --bg-tinted-red:     rgba(255,59,48,0.09);
+
+  /* Radius */
+  --r-xs:  6px;
+  --r-sm:  10px;
+  --r-md:  14px;
+  --r-lg:  20px;
+  --r-xl:  28px;
+  --r-pill: 9999px;
+
+  /* Shadows */
+  --shadow-xs:  0 1px 2px rgba(0,0,0,0.07);
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.08), 0 0 0 0.5px rgba(0,0,0,0.06);
+  --shadow-md:  0 4px 16px rgba(0,0,0,0.10), 0 0 0 0.5px rgba(0,0,0,0.07);
+  --shadow-lg:  0 12px 40px rgba(0,0,0,0.13), 0 0 0 0.5px rgba(0,0,0,0.06);
+  --shadow-sheet: 0 -2px 20px rgba(0,0,0,0.12);
+
+  /* Blur */
+  --blur-sm: saturate(180%) blur(12px);
+  --blur-md: saturate(200%) blur(20px);
+  --blur-lg: saturate(220%) blur(40px);
+
+  /* Transitions */
+  --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
+  --ease-smooth: cubic-bezier(0.25,0.1,0.25,1);
+  --ease-out:    cubic-bezier(0.0,0.0,0.2,1);
+  --t-fast:  140ms;
+  --t-base:  220ms;
+  --t-slow:  360ms;
+}
+
+/* ═══════════════════════════════════════════════
+   DARK MODE TOKENS
+═══════════════════════════════════════════════ */
+[data-theme="dark"] {
+  --bg-base:        #0A0A0F;
+  --bg-surface:     rgba(28,28,34,0.85);
+  --bg-surface-alt: rgba(28,28,34,0.60);
+  --bg-card:        rgba(36,36,44,0.92);
+  --bg-sheet:       rgba(28,28,34,0.97);
+  --bg-overlay:     rgba(0,0,0,0.60);
+
+  --text-primary:   #F5F5FA;
+  --text-secondary: #9898A8;
+  --text-tertiary:  #52525E;
+  --text-link:      #4DB0FF;
+
+  --border-subtle:  rgba(255,255,255,0.06);
+  --border-default: rgba(255,255,255,0.10);
+  --border-strong:  rgba(255,255,255,0.20);
+
+  --accent-blue-bg:    rgba(0,111,230,0.18);
+  --accent-indigo-bg:  rgba(88,86,214,0.18);
+  --accent-green-bg:   rgba(48,209,88,0.16);
+  --accent-orange-bg:  rgba(255,159,10,0.16);
+  --accent-red-bg:     rgba(255,59,48,0.16);
+  --accent-pink-bg:    rgba(255,45,85,0.14);
+  --accent-teal-bg:    rgba(50,173,230,0.14);
+
+  --shadow-xs:  0 1px 2px rgba(0,0,0,0.30);
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.30), 0 0 0 0.5px rgba(255,255,255,0.05);
+  --shadow-md:  0 4px 16px rgba(0,0,0,0.40), 0 0 0 0.5px rgba(255,255,255,0.05);
+  --shadow-lg:  0 12px 40px rgba(0,0,0,0.50), 0 0 0 0.5px rgba(255,255,255,0.04);
+}
+
+/* ═══════════════════════════════════════════════
+   DARK MODE — SELECT OVERRIDES
+═══════════════════════════════════════════════ */
+[data-theme="dark"] .lux-select,
+[data-theme="dark"] select.lux-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' stroke='%2352525E' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ═══════════════════════════════════════════════
+   BASE RESET
+═══════════════════════════════════════════════ */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  transition: background var(--t-base) var(--ease-smooth),
+              color var(--t-base) var(--ease-smooth);
+  margin: 0;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: var(--r-pill);
+}
+
+/* ═══════════════════════════════════════════════
+   COMPONENT LAYER
+═══════════════════════════════════════════════ */
+@layer components {
+
+  /* --- CARD --- */
+  .lux-card {
+    background: var(--bg-card);
+    border: 0.5px solid var(--border-subtle);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    transition: box-shadow var(--t-base) var(--ease-smooth),
+                transform var(--t-base) var(--ease-smooth);
+  }
+  .lux-card:hover { box-shadow: var(--shadow-md); }
+
+  /* --- SURFACE (frosted glass) --- */
+  .lux-surface {
+    background: var(--bg-surface);
+    backdrop-filter: var(--blur-md);
+    -webkit-backdrop-filter: var(--blur-md);
+    border: 0.5px solid var(--border-subtle);
+  }
+
+  /* --- BUTTON BASE --- */
+  .lux-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 14px;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background var(--t-fast) var(--ease-smooth),
+      box-shadow var(--t-fast) var(--ease-smooth),
+      opacity var(--t-fast) var(--ease-smooth),
+      transform var(--t-fast) var(--ease-spring);
+  }
+  .lux-btn:active { transform: scale(0.97); }
+  .lux-btn:disabled { opacity: 0.38; pointer-events: none; }
+
+  /* Button sizes */
+  .lux-btn-sm  { height: 30px; padding: 0 12px; border-radius: var(--r-sm); font-size: 12.5px; }
+  .lux-btn-md  { height: 38px; padding: 0 18px; border-radius: var(--r-md); }
+  .lux-btn-lg  { height: 48px; padding: 0 26px; border-radius: var(--r-xl); font-size: 15px; font-weight: 600; }
+
+  /* Button variants */
+  .lux-btn-primary {
+    background: var(--accent-blue);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(0,111,230,0.30);
+  }
+  .lux-btn-primary:hover {
+    background: var(--accent-blue-mid);
+    box-shadow: 0 4px 16px rgba(0,111,230,0.38);
+  }
+
+  .lux-btn-secondary {
+    background: var(--border-subtle);
+    color: var(--text-primary);
+    border: 0.5px solid var(--border-default);
+  }
+  .lux-btn-secondary:hover { background: var(--border-default); }
+
+  .lux-btn-tinted {
+    background: var(--accent-blue-bg);
+    color: var(--accent-blue);
+    border: 0.5px solid rgba(0,111,230,0.18);
+  }
+  .lux-btn-tinted:hover { background: rgba(0,111,230,0.16); }
+
+  .lux-btn-ghost {
+    background: transparent;
+    color: var(--accent-blue);
+  }
+  .lux-btn-ghost:hover { background: var(--accent-blue-bg); }
+
+  .lux-btn-danger {
+    background: var(--accent-red);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(255,59,48,0.28);
+  }
+  .lux-btn-danger:hover { opacity: 0.88; }
+
+  .lux-btn-indigo {
+    background: var(--accent-indigo);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(88,86,214,0.30);
+  }
+  .lux-btn-indigo:hover { opacity: 0.88; }
+
+  /* --- BADGE --- */
+  .lux-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: var(--r-pill);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  /* --- INPUT --- */
+  .lux-input {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    border: 0.5px solid var(--border-default);
+    border-radius: var(--r-md);
+    outline: none;
+    height: 42px;
+    padding: 0 14px;
+    transition: border-color var(--t-fast) var(--ease-smooth),
+                box-shadow var(--t-fast) var(--ease-smooth);
+    -webkit-appearance: none;
+  }
+  .lux-input::placeholder { color: var(--text-tertiary); }
+  .lux-input:hover { border-color: var(--border-strong); }
+  .lux-input:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px var(--accent-blue-bg);
+  }
+
+  /* --- SELECT (shares lux-input foundation) --- */
+  .lux-select {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    background: var(--bg-card);
+    border: 0.5px solid var(--border-default);
+    border-radius: var(--r-md);
+    outline: none;
+    height: 42px;
+    padding: 0 36px 0 14px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color var(--t-fast) var(--ease-smooth),
+                box-shadow var(--t-fast) var(--ease-smooth),
+                background var(--t-fast) var(--ease-smooth);
+  }
+  .lux-select:hover { border-color: var(--border-strong); }
+  .lux-select:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px var(--accent-blue-bg);
+  }
+  .lux-select option {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    background: var(--bg-sheet);
+    color: var(--text-primary);
+    padding: 8px 12px;
+  }
+  .lux-select option:disabled { color: var(--text-tertiary); }
+
+  /* --- CUSTOM DROPDOWN (iOS 26-inspired) --- */
+  .lux-select-trigger {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-card);
+    border: 0.5px solid var(--border-default);
+    border-radius: var(--r-md);
+    cursor: pointer;
+    text-align: left;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    transition: border-color 140ms var(--ease-smooth),
+                box-shadow 140ms var(--ease-smooth),
+                background 140ms var(--ease-smooth);
+  }
+  .lux-select-trigger:hover:not(:disabled) { border-color: var(--border-strong); }
+  .lux-select-trigger--open,
+  .lux-select-trigger:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 3px var(--accent-blue-bg);
+    outline: none;
+  }
+  .lux-select-trigger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .lux-select-panel {
+    z-index: 9999;
+    background: var(--bg-sheet);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border: 0.5px solid var(--border-default);
+    border-radius: var(--r-md);
+    overflow-y: auto;
+    max-height: 240px;
+    box-shadow: 0 8px 40px -4px rgba(0,0,0,0.18), 0 2px 8px -2px rgba(0,0,0,0.10);
+    animation: lux-panel-enter 160ms var(--ease-spring) both;
+  }
+
+  @keyframes lux-panel-enter {
+    from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0)   scale(1);    }
+  }
+
+  .lux-select-divider {
+    height: 0.5px;
+    margin: 0 12px;
+    background: var(--border-subtle);
+  }
+
+  .lux-select-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    transition: background 100ms;
+  }
+  .lux-select-option:hover { background: var(--border-subtle); }
+  .lux-select-option--selected { background: var(--accent-blue-bg); }
+  .lux-select-option--selected:hover { background: var(--accent-blue-bg); filter: brightness(0.97); }
+
+  /* Inline selects that still use lux-input directly */
+  select.lux-input {
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    font-weight: 500;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' stroke='%23AEAEB8' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  select.lux-input option {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    background: var(--bg-sheet);
+    color: var(--text-primary);
+  }
+
+  .lux-textarea {
+    composes: lux-input;
+    height: auto;
+    padding: 11px 14px;
+    resize: vertical;
+    min-height: 88px;
+    line-height: 1.5;
+  }
+
+  /* --- TABLE --- */
+  .lux-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .lux-table thead tr {
+    background: var(--bg-surface-alt);
+  }
+  .lux-table th {
+    padding: 10px 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    text-align: left;
+    border-bottom: 0.5px solid var(--border-subtle);
+  }
+  .lux-table td {
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    border-bottom: 0.5px solid var(--border-subtle);
+  }
+  .lux-table tbody tr:last-child td { border-bottom: none; }
+  .lux-table tbody tr:hover td { background: var(--border-subtle); }
+
+  /* --- SKELETON --- */
+  .lux-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--border-subtle) 25%,
+      var(--border-default) 50%,
+      var(--border-subtle) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: var(--r-sm);
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* --- SPINNER --- */
+  .lux-spinner {
+    border: 2px solid var(--border-default);
+    border-top-color: var(--accent-blue);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* --- TOGGLE --- */
+  .lux-toggle {
+    width: 46px; height: 28px;
+    background: var(--border-default);
+    border-radius: var(--r-pill);
+    position: relative;
+    cursor: pointer;
+    transition: background var(--t-base) var(--ease-smooth);
+    flex-shrink: 0;
+    appearance: none;
+    border: none;
+    outline: none;
+  }
+  .lux-toggle::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.20);
+    transition: transform var(--t-base) var(--ease-spring);
+  }
+  .lux-toggle:checked { background: var(--accent-blue); }
+  .lux-toggle:checked::after { transform: translateX(18px); }
+
+  /* --- NAV ITEMS (sidebar) --- */
+  .nav-item {
+    color: var(--text-secondary);
+    background: transparent;
+  }
+  .nav-item:hover {
+    color: var(--text-primary);
+    background: var(--border-subtle);
+  }
+  .nav-item--active {
+    color: var(--accent-blue);
+    background: var(--accent-blue-bg);
+    box-shadow: inset 2px 0 0 var(--accent-blue);
+  }
+
+  /* --- PAGE TRANSITIONS --- */
+  .page-enter {
+    animation: page-enter 180ms var(--ease-out) both;
+  }
+  @keyframes page-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   UTILITY LAYER
+═══════════════════════════════════════════════ */
+@layer utilities {
+  .text-primary   { color: var(--text-primary); }
+  .text-secondary { color: var(--text-secondary); }
+  .text-tertiary  { color: var(--text-tertiary); }
+  .text-link      { color: var(--text-link); }
+
+  .bg-base        { background: var(--bg-base); }
+  .bg-surface     { background: var(--bg-surface); }
+  .bg-card        { background: var(--bg-card); }
+
+  .border-subtle  { border-color: var(--border-subtle); }
+  .border-default { border-color: var(--border-default); }
+  .border-strong  { border-color: var(--border-strong); }
+
+  .shadow-lux-sm  { box-shadow: var(--shadow-sm); }
+  .shadow-lux-md  { box-shadow: var(--shadow-md); }
+  .shadow-lux-lg  { box-shadow: var(--shadow-lg); }
+
+  .r-sm  { border-radius: var(--r-sm); }
+  .r-md  { border-radius: var(--r-md); }
+  .r-lg  { border-radius: var(--r-lg); }
+  .r-xl  { border-radius: var(--r-xl); }
+
+  /* Priority colors */
+  .priority-urgent  { color: var(--accent-red); background: var(--accent-red-bg); }
+  .priority-high    { color: var(--accent-orange); background: var(--accent-orange-bg); }
+  .priority-normal  { color: var(--accent-blue); background: var(--accent-blue-bg); }
+  .priority-low     { color: var(--text-secondary); background: var(--border-subtle); }
+
+  /* Status colors */
+  .status-pending           { color: var(--accent-orange); background: var(--accent-orange-bg); }
+  .status-seen              { color: var(--text-secondary); background: var(--border-subtle); }
+  .status-in_progress      { color: var(--accent-blue); background: var(--accent-blue-bg); }
+  .status-forwarded         { color: var(--accent-indigo); background: var(--accent-indigo-bg); }
+  .status-awaiting_response { color: var(--accent-teal); background: var(--accent-teal-bg); }
+  .status-responded         { color: var(--accent-green); background: var(--accent-green-bg); }
+  .status-completed         { color: #1A8F3A; background: var(--accent-green-bg); }
+  .status-overdue           { color: var(--accent-red); background: var(--accent-red-bg); }
+  .status-closed            { color: var(--text-tertiary); background: var(--border-subtle); }
+}

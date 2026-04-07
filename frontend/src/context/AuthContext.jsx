@@ -55,6 +55,7 @@ export function AuthProvider({ children }) {
     isDirectorateHead: user?.role === 'directorate_head',
     isSecretary: user?.role === 'directorate_secretary',
     canManageUsers: user?.role === 'admin',
+    canAccessManage: ['admin', 'management', 'directorate_head', 'registry_officer'].includes(user?.role),
     canRegisterCorrespondence: ['admin', 'registry_officer', 'directorate_secretary'].includes(user?.role),
   }
 

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Mail, AlertTriangle, Calendar, TrendingUp, ArrowRight,
   Building2, CheckCircle2, Clock, Users, Bell, Inbox
@@ -12,6 +12,7 @@ import { format, formatDistanceToNowStrict, parseISO } from 'date-fns'
 
 export default function Dashboard() {
   const { user, isAdmin } = useAuth()
+  const navigate = useNavigate()
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -143,16 +144,18 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-4 mt-2.5 flex-wrap">
             {[
-              { label: 'In Progress', val: stats?.in_progress, color: 'var(--accent-blue)' },
-              { label: 'Due This Week', val: stats?.due_this_week, color: 'var(--accent-indigo)' },
-              { label: 'Upcoming Meetings', val: stats?.upcoming_meetings, color: 'var(--accent-teal)' },
-              { label: 'My Assignments', val: stats?.my_assignments, color: 'var(--accent-pink)' },
+              { label: 'In Progress', val: stats?.in_progress, color: 'var(--accent-blue)', to: '/correspondence?status=in_progress' },
+              { label: 'Due This Week', val: stats?.due_this_week, color: 'var(--accent-indigo)', to: '/correspondence?upcoming=true' },
+              { label: 'Upcoming Meetings', val: stats?.upcoming_meetings, color: 'var(--accent-teal)', to: '/correspondence?view=calendar' },
+              { label: 'My Assignments', val: stats?.my_assignments, color: 'var(--accent-pink)', to: '/correspondence?mine=true' },
             ].map(m => (
-              <span key={m.label} className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+              <Link key={m.label} to={m.to}
+                className="flex items-center gap-1.5 text-[12px] no-underline hover:opacity-80 transition-opacity"
+                style={{ color: 'var(--text-secondary)' }}>
                 <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: m.color }} />
                 <span style={{ color: 'var(--text-tertiary)' }}>{m.label}</span>
                 <span className="font-[600]" style={{ color: 'var(--text-primary)' }}>{m.val ?? 0}</span>
-              </span>
+              </Link>
             ))}
           </div>
         </div>
@@ -205,7 +208,7 @@ export default function Dashboard() {
               {[
                 { label: 'In Progress', val: stats?.in_progress, color: 'var(--accent-blue)', to: '/correspondence?status=in_progress' },
                 { label: 'Due This Week', val: stats?.due_this_week, color: 'var(--accent-indigo)', to: '/correspondence?upcoming=true' },
-                { label: 'Upcoming Meetings', val: stats?.upcoming_meetings, color: 'var(--accent-teal)', to: '/calendar' },
+                { label: 'Upcoming Meetings', val: stats?.upcoming_meetings, color: 'var(--accent-teal)', to: '/correspondence?view=calendar' },
                 { label: 'My Assignments', val: stats?.my_assignments, color: 'var(--accent-pink)', to: '/correspondence?mine=true' },
               ].map(m => (
                 <Link
@@ -244,7 +247,7 @@ export default function Dashboard() {
                 {recentNotifs.map(n => (
                   <Link
                     key={n.id}
-                    to={n.url || '/notifications'}
+                    to={n.correspondence ? `/correspondence/${n.correspondence}` : '/notifications'}
                     className="flex items-start gap-2.5 px-3 py-2.5 rounded-[10px] no-underline transition-colors"
                     style={{ color: 'inherit' }}
                     onMouseEnter={e => e.currentTarget.style.background = 'var(--border-subtle)'}
@@ -275,7 +278,7 @@ export default function Dashboard() {
             </div>
             <div className="p-1">
               {[
-                { label: 'View Calendar', to: '/calendar', icon: <Calendar size={14} />, color: 'var(--accent-indigo)' },
+                { label: 'View Calendar', to: '/correspondence?view=calendar', icon: <Calendar size={14} />, color: 'var(--accent-indigo)' },
                 { label: 'All Correspondence', to: '/correspondence', icon: <Mail size={14} />, color: 'var(--accent-blue)' },
                 { label: 'Overdue Items', to: '/correspondence?overdue=true', icon: <AlertTriangle size={14} />, color: 'var(--accent-red)' },
                 { label: 'Reports', to: '/reports', icon: <TrendingUp size={14} />, color: 'var(--accent-green)' },
@@ -326,8 +329,9 @@ export default function Dashboard() {
                 {stats.directorate_stats.map(d => {
                   const pct = d.total > 0 ? Math.round(((d.total - d.pending - d.overdue) / d.total) * 100) : 0
                   return (
-                    <tr key={d.directorate}>
-                      <td className="font-[500]">{d.directorate}</td>
+                    <tr key={d.directorate} className="cursor-pointer group"
+                      onClick={() => navigate(`/correspondence?directorate=${d.directorate_id || ''}`)}>
+                      <td className="font-[500] group-hover:underline" style={{ color: 'var(--accent-blue)' }}>{d.directorate}</td>
                       <td>{d.total}</td>
                       <td>
                         <span style={{ color: d.pending > 0 ? 'var(--accent-orange)' : 'var(--text-tertiary)', fontWeight: d.pending > 0 ? 600 : 400 }}>

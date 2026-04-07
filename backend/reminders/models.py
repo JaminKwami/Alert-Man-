@@ -26,7 +26,6 @@ class Reminder(models.Model):
     class Meta:
         db_table = 'reminders'
         ordering = ['scheduled_for']
-        unique_together = ['correspondence', 'trigger_type', 'scheduled_for']
 
     def __str__(self):
         return f'{self.trigger_type} for {self.correspondence.correspondence_id}'

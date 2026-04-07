@@ -29,6 +29,18 @@ export default function TopBar({ onMenuClick }) {
 
   const unreadCount = countData?.unread_count || 0
 
+  // Ctrl+K / Cmd+K focuses search
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault()
+        document.querySelector('[data-search-input]')?.focus()
+      }
+    }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [])
+
   // Close dropdown on outside click
   useEffect(() => {
     const handler = (e) => {
@@ -95,7 +107,7 @@ export default function TopBar({ onMenuClick }) {
             data-search-input
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search correspondence…"
+            placeholder="Search correspondence… (Ctrl+K)"
             className="w-full h-8 pl-8 pr-3 text-[13px] rounded-[10px] outline-none border transition-all"
             style={{
               background: 'var(--border-subtle)',

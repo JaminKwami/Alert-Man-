@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Building2, Plus, Edit, Users } from 'lucide-react'
@@ -80,6 +81,7 @@ function DepartmentModal({ open, onClose, initial }) {
 
 export default function DepartmentsPage() {
   const { isAdmin } = useAuth()
+  const navigate = useNavigate()
   const [modal, setModal] = useState(null) // null | 'new' | dept obj
   const [confirmDeactivate, setConfirmDeactivate] = useState(null)
   const { addToast } = useToast()
@@ -135,7 +137,8 @@ export default function DepartmentsPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {departments.map(dept => (
-            <div key={dept.id} className="lux-card p-5 space-y-3">
+            <div key={dept.id} className="lux-card p-5 space-y-3 cursor-pointer transition-shadow hover:shadow-lux-md"
+              onClick={() => navigate(`/correspondence?directorate=${dept.id}`)}>
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-[12px] flex items-center justify-center"
@@ -143,7 +146,7 @@ export default function DepartmentsPage() {
                     <Building2 size={16} style={{ color: 'var(--accent-blue)' }} />
                   </div>
                   <div>
-                    <p className="text-[14px] font-[600]" style={{ color: 'var(--text-primary)' }}>
+                    <p className="text-[14px] font-[600] hover:underline" style={{ color: 'var(--accent-blue)' }}>
                       {dept.name}
                     </p>
                     <p className="text-[11.5px] font-[700] font-mono tracking-wide"
@@ -153,8 +156,8 @@ export default function DepartmentsPage() {
                   </div>
                 </div>
                 {!dept.is_active && (
-                  <span className="text-[10.5px] font-[600] uppercase tracking-wider px-2 py-0.5 rounded-lg"
-                    style={{ background: 'var(--border-subtle)', color: 'var(--text-tertiary)' }}>
+                  <span className="text-[12px] font-[600] uppercase tracking-wider px-2 py-0.5 rounded-lg"
+                    style={{ background: 'var(--border-subtle)', color: 'var(--text-secondary)' }}>
                     Inactive
                   </span>
                 )}
@@ -180,13 +183,17 @@ export default function DepartmentsPage() {
                 )}
               </div>
               {dept.email && (
-                <p className="text-[11.5px] truncate" style={{ color: 'var(--text-tertiary)' }}>
-                  {dept.email}
+                <p className="text-[11.5px] truncate" onClick={e => e.stopPropagation()}>
+                  <a href={`mailto:${dept.email}`} className="no-underline hover:underline"
+                    style={{ color: 'var(--accent-blue)' }}>
+                    {dept.email}
+                  </a>
                 </p>
               )}
 
               {isAdmin && (
-                <div className="flex items-center gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center gap-2 pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}
+                  onClick={e => e.stopPropagation()}>
                   <Button variant="ghost" size="sm" onClick={() => setModal(dept)}>
                     <Edit size={11} /> Edit
                   </Button>

@@ -10,7 +10,6 @@ import CorrespondenceList from './pages/correspondence/CorrespondenceList'
 import CorrespondenceDetail from './pages/correspondence/CorrespondenceDetail'
 import NewCorrespondence from './pages/correspondence/NewCorrespondence'
 import EditCorrespondence from './pages/correspondence/EditCorrespondence'
-import CalendarPage from './pages/calendar/CalendarPage'
 import NotificationsPage from './pages/notifications/NotificationsPage'
 import DepartmentsPage from './pages/departments/DepartmentsPage'
 import UsersPage from './pages/users/UsersPage'
@@ -38,7 +37,7 @@ export default function App() {
             <Route path="correspondence/new" element={<NewCorrespondence />} />
             <Route path="correspondence/:id" element={<CorrespondenceDetail />} />
             <Route path="correspondence/:id/edit" element={<EditCorrespondence />} />
-            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="calendar" element={<Navigate to="/correspondence?view=calendar" replace />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="departments" element={<DepartmentsPage />} />
             <Route path="users" element={<UsersPage />} />

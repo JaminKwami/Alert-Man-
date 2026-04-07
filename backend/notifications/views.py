@@ -51,3 +51,21 @@ class UnreadCountView(APIView):
             recipient=request.user, is_read=False
         ).count()
         return Response({'unread_count': count})
+
+
+class NotificationDeleteView(APIView):
+    def delete(self, request, pk):
+        try:
+            notif = Notification.objects.get(pk=pk, recipient=request.user)
+        except Notification.DoesNotExist:
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        notif.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ClearAllNotificationsView(APIView):
+    def post(self, request):
+        deleted, _ = Notification.objects.filter(
+            recipient=request.user, is_read=True
+        ).delete()
+        return Response({'detail': f'{deleted} read notifications cleared.'})

@@ -11,8 +11,6 @@ def _send_directorate_welcome(instance):
     """Send a welcome/registration email to the directorate's group address if set."""
     if not instance.email:
         return
-    if not getattr(settings, 'EMAIL_HOST_USER', ''):
-        return
     try:
         division_name = instance.division.name if instance.division else 'N/A'
         body = (

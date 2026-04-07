@@ -185,7 +185,7 @@ export default function NewCorrespondence() {
 
         {/* â”€â”€ Core Details â”€â”€ */}
         <div className="lux-card p-6 space-y-5">
-          <h2 className="text-[11px] font-[700] uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>
+          <h2 className="text-[12px] font-[700] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
             Correspondence Details
           </h2>
 
@@ -229,7 +229,7 @@ export default function NewCorrespondence() {
         <div className="lux-card p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[11px] font-[700] uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>
+              <h2 className="text-[12px] font-[700] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                 Recipients
               </h2>
               <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>

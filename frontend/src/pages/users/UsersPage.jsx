@@ -220,16 +220,20 @@ export default function UsersPage() {
               </thead>
               <tbody>
                 {users.map(u => (
-                  <tr key={u.id}>
+                  <tr key={u.id} className={isAdmin ? 'cursor-pointer group' : ''}
+                    onClick={() => isAdmin && setModal(u)}>
                     <td>
                       <div className="flex items-center gap-2.5">
                         <Avatar name={u.full_name} src={u.avatar} size="sm" />
                         <div>
-                          <p className="text-[13px] font-[500]" style={{ color: 'var(--text-primary)' }}>
+                          <p className="text-[13px] font-[500] group-hover:underline" style={{ color: isAdmin ? 'var(--accent-blue)' : 'var(--text-primary)' }}>
                             {u.full_name}
                           </p>
-                          <p className="text-[12px]" style={{ color: 'var(--text-tertiary)' }}>
-                            {u.email}
+                          <p className="text-[12px]" onClick={e => e.stopPropagation()}>
+                            <a href={`mailto:${u.email}`} className="no-underline hover:underline"
+                              style={{ color: 'var(--accent-blue)' }}>
+                              {u.email}
+                            </a>
                           </p>
                         </div>
                       </div>

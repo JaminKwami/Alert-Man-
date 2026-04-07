@@ -20,8 +20,8 @@ def create_notification(recipient, notification_type, title, message, correspond
         correspondence=correspondence,
     )
 
-    # Also send an email if SMTP credentials are configured
-    if recipient.email and getattr(settings, 'EMAIL_HOST_USER', ''):
+    # Also send an email notification
+    if recipient.email:
         try:
             body = _build_email_body(message, correspondence)
             send_mail(
@@ -114,7 +114,7 @@ def notify_correspondence_recipients(correspondence, actor, notification_type='g
     if correspondence.directorate and correspondence.directorate.email:
         group_emails.append(correspondence.directorate.email)
 
-    if group_emails and getattr(settings, 'EMAIL_HOST_USER', ''):
+    if group_emails:
         try:
             body = _build_email_body(message, correspondence)
             send_mail(
@@ -131,7 +131,7 @@ def notify_correspondence_recipients(correspondence, actor, notification_type='g
     alert_recipient_emails = list(
         correspondence.alert_recipients.filter(is_active=True).values_list('email', flat=True)
     )
-    if alert_recipient_emails and getattr(settings, 'EMAIL_HOST_USER', ''):
+    if alert_recipient_emails:
         try:
             body = _build_email_body(message, correspondence)
             send_mail(

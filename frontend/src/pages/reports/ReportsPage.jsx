@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { BarChart3, TrendingDown, Clock, CheckCircle, AlertTriangle, Calendar } from 'lucide-react'
 import { reportService } from '../../services'
 import { useAuth } from '../../context/AuthContext'
@@ -19,6 +20,7 @@ const TABS = [
 ]
 
 function CorrespondenceTable({ items }) {
+  const navigate = useNavigate()
   if (!items?.length) {
     return (
       <p className="py-8 text-center text-[13px]" style={{ color: 'var(--text-tertiary)' }}>
@@ -41,9 +43,10 @@ function CorrespondenceTable({ items }) {
         </thead>
         <tbody>
           {items.map(item => (
-            <tr key={item.id}>
+            <tr key={item.id} className="cursor-pointer group"
+              onClick={() => navigate(`/correspondence/${item.id}`)}>
               <td>
-                <p className="text-[12.5px] font-[600] font-mono" style={{ color: 'var(--accent-blue)' }}>
+                <p className="text-[12.5px] font-[600] font-mono group-hover:underline" style={{ color: 'var(--accent-blue)' }}>
                   {item.correspondence_id}
                 </p>
                 <p className="text-[12.5px] max-w-[200px] truncate" style={{ color: 'var(--text-primary)' }}>
@@ -73,6 +76,7 @@ function CorrespondenceTable({ items }) {
 }
 
 function DeptTable({ items }) {
+  const navigate = useNavigate()
   if (!items?.length) {
     return (
       <p className="py-8 text-center text-[13px]" style={{ color: 'var(--text-tertiary)' }}>
@@ -95,10 +99,10 @@ function DeptTable({ items }) {
         </thead>
         <tbody>
           {items.map(d => (
-            <tr key={d.department_id}>
+            <tr key={d.directorate_id} className="cursor-pointer group"
+              onClick={() => navigate(`/correspondence?directorate=${d.directorate_id}`)}>
               <td>
-                <p className="text-[13px] font-[500]" style={{ color: 'var(--text-primary)' }}>{d.name}</p>
-                <p className="text-[11.5px] font-mono" style={{ color: 'var(--text-tertiary)' }}>{d.code}</p>
+                <p className="text-[13px] font-[500] group-hover:underline" style={{ color: 'var(--accent-blue)' }}>{d.directorate}</p>
               </td>
               <td><span className="text-[14px] font-[700]" style={{ color: 'var(--text-primary)' }}>{d.total}</span></td>
               <td><span className="text-[13px]" style={{ color: 'var(--accent-orange)' }}>{d.pending}</span></td>
@@ -115,6 +119,7 @@ function DeptTable({ items }) {
 
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState('summary')
+  const navigate = useNavigate()
 
   const summaryQuery = useQuery({
     queryKey: ['report-summary'],
@@ -198,15 +203,29 @@ export default function ReportsPage() {
           summaryQuery.isLoading ? <div className="flex justify-center py-16"><Spinner size="lg" /></div> :
           <div className="space-y-6">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard title="Total" value={summary?.total || 0} color="blue" />
-              <StatCard title="Pending" value={summary?.pending || 0} color="orange" />
-              <StatCard title="In Progress" value={summary?.in_progress || 0} color="blue" />
-              <StatCard title="Completed" value={summary?.completed || 0} color="green" />
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence')}>
+                <StatCard title="Total" value={summary?.total || 0} color="blue" />
+              </div>
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?status=pending')}>
+                <StatCard title="Pending" value={summary?.pending || 0} color="orange" />
+              </div>
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?status=in_progress')}>
+                <StatCard title="In Progress" value={summary?.in_progress || 0} color="blue" />
+              </div>
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?status=completed')}>
+                <StatCard title="Completed" value={summary?.completed || 0} color="green" />
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard title="Overdue" value={summary?.overdue || 0} color="red" />
-              <StatCard title="Closed" value={summary?.closed || 0} color="gray" />
-              <StatCard title="Due This Week" value={summary?.due_this_week || 0} color="indigo" />
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?overdue=true')}>
+                <StatCard title="Overdue" value={summary?.overdue || 0} color="red" />
+              </div>
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?status=closed')}>
+                <StatCard title="Closed" value={summary?.closed || 0} color="gray" />
+              </div>
+              <div className="cursor-pointer" onClick={() => navigate('/correspondence?upcoming=true')}>
+                <StatCard title="Due This Week" value={summary?.due_this_week || 0} color="indigo" />
+              </div>
               <StatCard title="Archived" value={summary?.archived || 0} color="gray" />
             </div>
             {summary?.by_priority && (
@@ -217,9 +236,11 @@ export default function ReportsPage() {
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {Object.entries(summary.by_priority).map(([k, v]) => (
-                    <div key={k} className="px-4 py-3 rounded-[14px]" style={{ background: 'var(--bg-surface-alt)' }}>
-                      <p className="text-[11px] font-[600] uppercase tracking-wider mb-1"
-                        style={{ color: 'var(--text-tertiary)' }}>
+                    <div key={k} className="px-4 py-3 rounded-[14px] cursor-pointer transition-shadow hover:shadow-lux-md"
+                      style={{ background: 'var(--bg-surface-alt)' }}
+                      onClick={() => navigate(`/correspondence?priority=${k}`)}>
+                      <p className="text-[12px] font-[600] uppercase tracking-wider mb-1"
+                        style={{ color: 'var(--text-secondary)' }}>
                         {k}
                       </p>
                       <p className="text-[22px] font-[700]" style={{ color: 'var(--text-primary)' }}>{v}</p>

@@ -23,9 +23,9 @@ const STATUSES = [
 
 function Section({ title, children }) {
   return (
-    <div className="lux-card p-5">
-      <h3 className="text-[12px] font-[600] uppercase tracking-widest mb-4"
-        style={{ color: 'var(--text-tertiary)' }}>
+    <div className="lux-card p-6">
+      <h3 className="text-[12px] font-[700] uppercase tracking-wider mb-5"
+        style={{ color: 'var(--text-secondary)' }}>
         {title}
       </h3>
       {children}
@@ -35,9 +35,9 @@ function Section({ title, children }) {
 
 function Field({ label, value, children }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[11.5px] font-[500]" style={{ color: 'var(--text-tertiary)' }}>{label}</span>
-      {children || <span className="text-[13.5px]" style={{ color: value ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
+    <div className="flex flex-col gap-1">
+      <span className="text-[12.5px] font-[600]" style={{ color: 'var(--text-secondary)' }}>{label}</span>
+      {children || <span className="text-[14px]" style={{ color: value ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
         {value || '—'}
       </span>}
     </div>
@@ -68,9 +68,11 @@ export default function CorrespondenceDetail() {
   // Auto-mark as seen when a pending item is opened
   useEffect(() => {
     if (corr && corr.status === 'pending') {
-      correspondenceService.updateStatus(id, { status: 'seen', remarks: '' }).catch(() => {})
+      correspondenceService.updateStatus(corr.id, { status: 'seen', remarks: 'Auto-marked as seen' })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['correspondence', id] }))
+        .catch(() => {})
     }
-  }, [corr?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [corr?.id, corr?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: comments = [], refetch: refetchComments } = useQuery({
     queryKey: ['comments', id],
@@ -115,11 +117,7 @@ export default function CorrespondenceDetail() {
   })
 
   const uploadMutation = useMutation({
-    mutationFn: (file) => {
-      const form = new FormData()
-      form.append('file', file)
-      return correspondenceService.uploadAttachment(id, form)
-    },
+    mutationFn: (file) => correspondenceService.uploadAttachment(id, file),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['correspondence', id] })
       addToast({ type: 'success', title: 'File uploaded' })
@@ -205,8 +203,13 @@ export default function CorrespondenceDetail() {
           </button>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[12.5px] font-[700] font-mono tracking-wide px-2 py-0.5 rounded-lg"
-                style={{ background: 'var(--bg-tinted-blue)', color: 'var(--accent-blue)' }}>
+              <span className="text-[12.5px] font-[700] font-mono tracking-wide px-2 py-0.5 rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
+                style={{ background: 'var(--bg-tinted-blue)', color: 'var(--accent-blue)' }}
+                title="Click to copy ID"
+                onClick={() => {
+                  navigator.clipboard.writeText(corr.correspondence_id)
+                  addToast({ type: 'success', title: 'Copied', message: `${corr.correspondence_id} copied to clipboard` })
+                }}>
                 {corr.correspondence_id}
               </span>
               <Badge value={corr.priority} dot />
@@ -257,13 +260,32 @@ export default function CorrespondenceDetail() {
           {/* Details */}
           <Section title="Correspondence Details">
             <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-              <Field label="From / Sender" value={corr.sender} />
+              <Field label="From / Sender">
+                {corr.sender ? (
+                  <Link to={`/correspondence?search=${encodeURIComponent(corr.sender)}`}
+                    className="text-[13.5px] no-underline hover:underline"
+                    style={{ color: 'var(--accent-blue)' }}>
+                    {corr.sender}
+                  </Link>
+                ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>—</span>}
+              </Field>
               <Field label="Reference Number" value={corr.reference_number} />
               <Field label="Type"><Badge value={corr.correspondence_type} /></Field>
-              <Field label="Department">
-                <span className="text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
-                  {corr.department?.name || '—'}
-                </span>
+              <Field label="Directorate">
+                {corr.directorate_detail?.name ? (
+                  <Link to={`/correspondence?directorate=${corr.directorate_detail?.id || ''}`}
+                    className="text-[13.5px] no-underline hover:underline"
+                    style={{ color: 'var(--accent-blue)' }}>
+                    {corr.directorate_detail.name}
+                  </Link>
+                ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>—</span>}
+              </Field>
+              <Field label="Division">
+                {corr.division_detail?.name ? (
+                  <span className="text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
+                    {corr.division_detail.name}
+                  </span>
+                ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>—</span>}
               </Field>
               <Field label="Date Received">
                 <span className="text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
@@ -271,23 +293,38 @@ export default function CorrespondenceDetail() {
                 </span>
               </Field>
               <Field label="Due Date">
-                <span className="text-[13.5px] font-[500]"
-                  style={{ color: corr.is_overdue ? 'var(--accent-red)' : 'var(--text-primary)' }}>
-                  {corr.due_date ? format(new Date(corr.due_date), 'dd MMMM yyyy') : '—'}
-                  {corr.is_overdue && ' ⚠️'}
-                </span>
+                {corr.due_date ? (
+                  <Link to="/correspondence?view=calendar"
+                    className="text-[13.5px] font-[500] no-underline hover:underline"
+                    style={{ color: corr.is_overdue ? 'var(--accent-red)' : 'var(--accent-blue)' }}>
+                    {format(new Date(corr.due_date), 'dd MMMM yyyy')}
+                    {corr.is_overdue && ' ⚠️'}
+                  </Link>
+                ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>—</span>}
               </Field>
               {corr.meeting_date && (
                 <Field label="Meeting Date">
-                  <span className="text-[13.5px]" style={{ color: 'var(--accent-indigo)' }}>
+                  <Link to="/correspondence?view=calendar"
+                    className="text-[13.5px] no-underline hover:underline"
+                    style={{ color: 'var(--accent-indigo)' }}>
                     {format(new Date(corr.meeting_date), 'dd MMMM yyyy, h:mm a')}
-                  </span>
+                  </Link>
                 </Field>
               )}
+              {corr.venue && (
+                <Field label="Venue" value={corr.venue} />
+              )}
               <Field label="Current Assignee">
-                <span className="text-[13.5px]" style={{ color: 'var(--text-primary)' }}>
-                  {corr.current_assignee_name || <span style={{ color: 'var(--text-tertiary)' }}>Unassigned</span>}
-                </span>
+                {(() => {
+                  const active = (corr.assignments || []).find(a => a.is_active)
+                  return active?.assigned_to_name ? (
+                    <Link to={`/correspondence?search=${encodeURIComponent(active.assigned_to_name)}`}
+                      className="text-[13.5px] no-underline hover:underline"
+                      style={{ color: 'var(--accent-blue)' }}>
+                      {active.assigned_to_name}
+                    </Link>
+                  ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>Unassigned</span>
+                })()}
               </Field>
             </div>
 
@@ -320,16 +357,18 @@ export default function CorrespondenceDetail() {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Paperclip size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
                     <div className="min-w-0">
-                      <p className="text-[13px] font-[500] truncate" style={{ color: 'var(--text-primary)' }}>
+                      <a href={att.file_url || att.file} download target="_blank" rel="noreferrer"
+                        className="text-[13px] font-[500] truncate block no-underline hover:underline"
+                        style={{ color: 'var(--accent-blue)' }}>
                         {att.original_filename}
-                      </p>
+                      </a>
                       <p className="text-[11.5px]" style={{ color: 'var(--text-tertiary)' }}>
-                        {(att.file_size / 1024).toFixed(1)} KB · {att.content_type}
+                        {att.file_size_display || `${(att.file_size / 1024).toFixed(1)} KB`} · {att.content_type}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <a href={att.file} download target="_blank" rel="noreferrer"
+                    <a href={att.file_url || att.file} download target="_blank" rel="noreferrer"
                       className="lux-btn lux-btn-ghost lux-btn-sm px-2">
                       <Download size={12} />
                     </a>

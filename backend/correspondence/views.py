@@ -445,6 +445,23 @@ class CommentListCreateView(APIView):
             body=body,
         )
         log_action(request.user, 'comment', corr, f'Comment added')
+
+        # Notify creator and assignee about the new comment
+        notify_users = set()
+        if corr.created_by and corr.created_by != request.user:
+            notify_users.add(corr.created_by)
+        current_assignee = corr.current_assignee
+        if current_assignee and current_assignee != request.user:
+            notify_users.add(current_assignee)
+        for user in notify_users:
+            create_notification(
+                recipient=user,
+                notification_type='general',
+                title=f'New comment on {corr.correspondence_id}',
+                message=f'{request.user.full_name} commented: {body[:100]}',
+                correspondence=corr,
+            )
+
         return Response(
             CommentSerializer(comment, context={'request': request}).data,
             status=status.HTTP_201_CREATED,

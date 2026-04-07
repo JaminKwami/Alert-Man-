@@ -24,6 +24,8 @@ class Command(BaseCommand):
 
         # 1. Due date approaching (3 days)
         for corr in active_qs.filter(due_date=three_days):
+            if self._already_sent_today(corr, 'due_approaching', today):
+                continue
             self._remind_correspondence(corr, 'due_approaching',
                 'Due Date Approaching',
                 f'{corr.correspondence_id} — {corr.subject} is due in 3 days.')
@@ -31,6 +33,8 @@ class Command(BaseCommand):
 
         # 2. Due today
         for corr in active_qs.filter(due_date=today):
+            if self._already_sent_today(corr, 'due_today', today):
+                continue
             self._remind_correspondence(corr, 'due_today',
                 'Due Today',
                 f'{corr.correspondence_id} — {corr.subject} is due today!')
@@ -41,6 +45,8 @@ class Command(BaseCommand):
             if corr.status != 'overdue':
                 corr.status = 'overdue'
                 corr.save(update_fields=['status'])
+            if self._already_sent_today(corr, 'overdue', today):
+                continue
             self._remind_correspondence(corr, 'overdue',
                 'Overdue Correspondence',
                 f'{corr.correspondence_id} — {corr.subject} is overdue!')
@@ -48,6 +54,8 @@ class Command(BaseCommand):
 
         # 4. Meeting tomorrow
         for corr in active_qs.filter(meeting_date__date=tomorrow):
+            if self._already_sent_today(corr, 'meeting_tomorrow', today):
+                continue
             self._remind_correspondence(corr, 'meeting_tomorrow',
                 'Meeting Tomorrow',
                 f'{corr.correspondence_id} — Meeting for {corr.subject} is scheduled for tomorrow.')
@@ -55,6 +63,8 @@ class Command(BaseCommand):
 
         # 5. Meeting today
         for corr in active_qs.filter(meeting_date__date=today):
+            if self._already_sent_today(corr, 'meeting_today', today):
+                continue
             self._remind_correspondence(corr, 'meeting_today',
                 'Meeting Today',
                 f'{corr.correspondence_id} — Meeting for {corr.subject} is scheduled today.')
@@ -63,6 +73,8 @@ class Command(BaseCommand):
         # 6. Stale pending (older than 7 days with no status change)
         stale_threshold = now - timedelta(days=7)
         for corr in active_qs.filter(status='pending', created_at__lt=stale_threshold):
+            if self._already_sent_today(corr, 'stale_pending', today):
+                continue
             self._remind_correspondence(corr, 'stale_pending',
                 'Pending Action Required',
                 f'{corr.correspondence_id} — {corr.subject} has been pending for over 7 days.')
@@ -72,8 +84,17 @@ class Command(BaseCommand):
             self.style.SUCCESS(f'Processed {processed} reminder(s).')
         )
 
+    def _already_sent_today(self, corr, trigger_type, today):
+        """Check if a reminder of this type was already sent today for this correspondence."""
+        return Reminder.objects.filter(
+            correspondence=corr,
+            trigger_type=trigger_type,
+            sent=True,
+            sent_at__date=today,
+        ).exists()
+
     def _remind_correspondence(self, corr, trigger_type, title, message):
-        """Notify the creator and current active assignee."""
+        """Notify the creator and current active assignee, and record the reminder."""
         notify_users = set()
         if corr.created_by:
             notify_users.add(corr.created_by)
@@ -90,3 +111,12 @@ class Command(BaseCommand):
                 message=message,
                 correspondence=corr
             )
+
+        # Record that this reminder was sent
+        Reminder.objects.create(
+            correspondence=corr,
+            trigger_type=trigger_type,
+            scheduled_for=timezone.now(),
+            sent=True,
+            sent_at=timezone.now(),
+        )

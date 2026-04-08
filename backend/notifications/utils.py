@@ -1,4 +1,4 @@
-from django.core.mail import send_mail, send_mass_mail
+from django.core.mail import send_mail, EmailMessage
 from django.conf import settings
 from .models import Notification
 
@@ -24,12 +24,11 @@ def create_notification(recipient, notification_type, title, message, correspond
     if recipient.email:
         try:
             body = _build_email_body(message, correspondence)
-            send_mail(
+            _send_email_with_attachments(
                 subject=f'[Alert Man] {title}',
-                message=body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
+                body=body,
                 recipient_list=[recipient.email],
-                fail_silently=True,
+                correspondence=correspondence
             )
         except Exception:
             pass  # never block the main request flow
@@ -40,11 +39,8 @@ def create_notification(recipient, notification_type, title, message, correspond
 def notify_correspondence_recipients(correspondence, actor, notification_type='general',
                                      title=None, message=None):
     """
-    Fan-out notifications to all relevant parties for a piece of correspondence:
-      - All active members of the targeted division's directorates
-      - All active members of the targeted directorate
-      - All individually named recipients
-      - Group email addresses for the division and directorate
+    Send notifications to all recipients selected for this correspondence.
+    Uses the new recipient selection system: individual staff, groups, directorates, and legacy alert recipients.
     The actor (user who triggered the action) is excluded from in-app notifications.
     """
     if title is None:
@@ -59,41 +55,34 @@ def notify_correspondence_recipients(correspondence, actor, notification_type='g
         if correspondence.meeting_date:
             message += f'\nMeeting Date: {correspondence.meeting_date.strftime("%d %b %Y %H:%M")}'
 
-    from accounts.models import User
+    # Get all recipient emails using the new system
+    recipient_emails = correspondence.get_recipient_emails()
 
+    # Send emails to all recipients (staff emails only - no in-app notifications for staff)
+    if recipient_emails:
+        try:
+            body = _build_email_body(message, correspondence)
+            _send_email_with_attachments(
+                subject=f'[Alert Man] {title}',
+                body=body,
+                recipient_list=recipient_emails,
+                correspondence=correspondence
+            )
+        except Exception:
+            pass
+
+    # Legacy: Send in-app notifications to system users who are recipients
+    # (This is for backward compatibility - in the new system, staff don't have user accounts)
+    from accounts.models import User
     user_recipients = set()
 
-    # Division → all members of its directorates
-    if correspondence.division_id:
-        from departments.models import Directorate
-        dir_ids = Directorate.objects.filter(
-            division_id=correspondence.division_id, is_active=True
-        ).values_list('id', flat=True)
-        for u in User.objects.filter(directorate_id__in=dir_ids, is_active=True):
-            user_recipients.add(u)
-
-    # Directorate members
-    if correspondence.directorate_id:
-        for u in User.objects.filter(directorate_id=correspondence.directorate_id, is_active=True):
-            user_recipients.add(u)
-
-    # Individually named recipients
-    for u in correspondence.individual_recipients.filter(is_active=True):
-        user_recipients.add(u)
-
-    # Staff grade group recipients
-    # recipient_groups is a list like ["general"], ["senior", "junior"], etc.
-    # Each group resolves to all active users with that staff_grade.
-    # If a directorate is set, recipients are scoped to that directorate; otherwise org-wide.
-    if correspondence.recipient_groups:
-        group_qs = User.objects.filter(
-            staff_grade__in=correspondence.recipient_groups,
-            is_active=True,
-        )
-        if correspondence.directorate_id:
-            group_qs = group_qs.filter(directorate_id=correspondence.directorate_id)
-        for u in group_qs:
-            user_recipients.add(u)
+    # Check if any recipient emails match system users
+    for email in recipient_emails:
+        try:
+            user = User.objects.get(email=email, is_active=True)
+            user_recipients.add(user)
+        except User.DoesNotExist:
+            continue
 
     # Send in-app + individual email to each user (excluding the actor)
     for user in user_recipients:
@@ -107,7 +96,7 @@ def notify_correspondence_recipients(correspondence, actor, notification_type='g
             correspondence=correspondence,
         )
 
-    # Send to division / directorate group email addresses
+    # Send to division / directorate group email addresses (legacy)
     group_emails = []
     if correspondence.division and correspondence.division.email:
         group_emails.append(correspondence.division.email)
@@ -117,47 +106,45 @@ def notify_correspondence_recipients(correspondence, actor, notification_type='g
     if group_emails:
         try:
             body = _build_email_body(message, correspondence)
-            send_mail(
+            _send_email_with_attachments(
                 subject=f'[Alert Man] {title}',
-                message=body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
+                body=body,
                 recipient_list=group_emails,
-                fail_silently=True,
+                correspondence=correspondence
             )
         except Exception:
             pass
 
-    # Pre-configured alert recipients (email only — no in-app notification)
-    alert_recipient_emails = list(
-        correspondence.alert_recipients.filter(is_active=True).values_list('email', flat=True)
+
+def _send_email_with_attachments(subject, body, recipient_list, correspondence=None):
+    """
+    Send email with correspondence attachments if available.
+    """
+    email = EmailMessage(
+        subject=subject,
+        body=body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=recipient_list,
     )
-    if alert_recipient_emails:
-        try:
-            body = _build_email_body(message, correspondence)
-            send_mail(
-                subject=f'[Alert Man] {title}',
-                message=body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=alert_recipient_emails,
-                fail_silently=True,
-            )
-        except Exception:
-            pass
 
+    # Attach correspondence documents if available
+    if correspondence and correspondence.attachments.exists():
+        # Attach the first attachment (usually the main letter/document)
+        main_attachment = correspondence.attachments.first()
+        if main_attachment and main_attachment.file:
+            try:
+                with main_attachment.file.open('rb') as f:
+                    file_content = f.read()
+                    email.attach(
+                        main_attachment.original_filename,
+                        file_content,
+                        main_attachment.content_type or 'application/octet-stream'
+                    )
+            except Exception:
+                # If attachment fails, continue without it
+                pass
 
-def _build_email_body(message, correspondence):
-    body = message
-    if correspondence:
-        body += (
-            f'\n\n---'
-            f'\nCorrespondence ID : {correspondence.correspondence_id}'
-            f'\nSubject           : {correspondence.subject}'
-        )
-        if correspondence.venue:
-            body += f'\nVenue             : {correspondence.venue}'
-        if correspondence.meeting_date:
-            body += f'\nMeeting Date      : {correspondence.meeting_date.strftime("%d %b %Y %H:%M")}'
-        if correspondence.due_date:
-            body += f'\nDue Date          : {correspondence.due_date}'
-        body += '\n\nLog in to Alert Man to view the full details.'
-    return body
+    try:
+        email.send(fail_silently=True)
+    except Exception:
+        pass  # Never block the main request flow

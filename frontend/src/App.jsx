@@ -12,8 +12,12 @@ import NewCorrespondence from './pages/correspondence/NewCorrespondence'
 import EditCorrespondence from './pages/correspondence/EditCorrespondence'
 import NotificationsPage from './pages/notifications/NotificationsPage'
 import DepartmentsPage from './pages/departments/DepartmentsPage'
+import StaffPage from './pages/departments/StaffPage'
+import StaffGroupsPage from './pages/departments/StaffGroupsPage'
+import AlertRecipientsPage from './pages/departments/AlertRecipientsPage'
 import UsersPage from './pages/users/UsersPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import EmailHealthPage from './pages/reports/EmailHealthPage'
 import ProfilePage from './pages/profile/ProfilePage'
 
 export default function App() {
@@ -40,8 +44,12 @@ export default function App() {
             <Route path="calendar" element={<Navigate to="/correspondence?view=calendar" replace />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="departments" element={<DepartmentsPage />} />
+            <Route path="departments/staff" element={<StaffPage />} />
+            <Route path="departments/staff-groups" element={<StaffGroupsPage />} />
+            <Route path="departments/alert-recipients" element={<AlertRecipientsPage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports/email-health" element={<EmailHealthPage />} />
             <Route path="profile" element={<ProfilePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

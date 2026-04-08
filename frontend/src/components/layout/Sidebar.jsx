@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Mail, Bell, Building2,
-  Users, BarChart3, User, X, ChevronLeft, ChevronRight
+  Users, BarChart3, User, X, ChevronLeft, ChevronRight,
+  UserCheck, Users2, MailCheck, Activity
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useQuery } from '@tanstack/react-query'
@@ -32,8 +33,12 @@ const navGroups = [
     manageOnly: true,
     items: [
       { to: '/departments', icon: Building2, label: 'Directorates' },
+      { to: '/departments/staff', icon: UserCheck, label: 'Staff' },
+      { to: '/departments/staff-groups', icon: Users2, label: 'Staff Groups' },
+      { to: '/departments/alert-recipients', icon: MailCheck, label: 'Alert Recipients' },
       { to: '/users', icon: Users, label: 'Users', adminOnly: true },
       { to: '/reports', icon: BarChart3, label: 'Reports' },
+      { to: '/reports/email-health', icon: Activity, label: 'Email Health', adminOnly: true },
     ]
   },
   {

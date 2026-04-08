@@ -28,7 +28,7 @@ A full-stack internal tool for tracking, assigning, and managing office correspo
 - **Calendar view** — monthly grid with due dates and meeting notices
 - **Notifications** — in-app bell with unread count, mark all read
 - **Reports** — summary stats, pending/completed/overdue/upcoming/by-department tabs
-- **Role-based access** — admin / registry officer / directorate secretary / head / staff / management
+- **Role-based access** — admin / directorate secretary
 - **Dark mode** — full Lux UI dark theme, persisted to localStorage
 
 ---
@@ -92,12 +92,8 @@ VITE_API_BASE_URL=http://localhost:8000
 
 | Role | Permissions |
 |---|---|
-| `admin` | Full access — manage users, departments, all correspondence |
-| `registry_officer` | Log, assign, manage all correspondence |
-| `directorate_secretary` | Log/manage correspondence for their department |
-| `directorate_head` | View all in their department, update status |
-| `staff` | View own assigned correspondence |
-| `management` | View all, read-only dashboard |
+| `admin` | Full access — manage users, departments, staff, all correspondence |
+| `directorate_secretary` | Manage correspondence for their department, manage staff and groups |
 
 ---
 

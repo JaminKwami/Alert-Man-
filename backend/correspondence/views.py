@@ -11,11 +11,11 @@ import django_filters
 from .models import Correspondence, Assignment, StatusLog, Attachment, Comment
 from .serializers import (
     CorrespondenceListSerializer, CorrespondenceDetailSerializer,
-    CorrespondenceCreateSerializer, AssignCorrespondenceSerializer,
-    UpdateStatusSerializer, AttachmentUploadSerializer, AttachmentSerializer,
+    CorrespondenceCreateSerializer, UpdateStatusSerializer,
+    AttachmentUploadSerializer, AttachmentSerializer,
     CommentSerializer,
 )
-from accounts.permissions import IsAdminOrRegistryOfficer
+from accounts.permissions import IsAdminOrRegistryOfficer, CanManageCorrespondence
 from accounts.models import User
 from departments.models import Directorate
 from notifications.utils import create_notification, notify_correspondence_recipients
@@ -27,11 +27,10 @@ class CorrespondenceFilter(django_filters.FilterSet):
     priority = django_filters.CharFilter(field_name='priority')
     correspondence_type = django_filters.CharFilter(field_name='correspondence_type')
     directorate = django_filters.UUIDFilter(field_name='directorate')
-    assigned_to = django_filters.UUIDFilter(field_name='assignments__assigned_to', distinct=True)
     date_from = django_filters.DateFilter(field_name='date_received', lookup_expr='gte')
     date_to = django_filters.DateFilter(field_name='date_received', lookup_expr='lte')
     due_from = django_filters.DateFilter(field_name='due_date', lookup_expr='gte')
-    due_to = django_filters.DateFilter(field_name='due_date', lookup_expr='lte')
+    date_to = django_filters.DateFilter(field_name='due_date', lookup_expr='lte')
     overdue = django_filters.BooleanFilter(method='filter_overdue')
     upcoming = django_filters.BooleanFilter(method='filter_upcoming')
     is_archived = django_filters.BooleanFilter(field_name='is_archived')
@@ -72,22 +71,13 @@ class CorrespondenceListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         qs = Correspondence.objects.select_related(
             'created_by', 'division', 'directorate'
-        ).prefetch_related('assignments', 'attachments', 'individual_recipients')
+        ).prefetch_related('attachments', 'individual_recipients')
 
         # Management and Admin see all (before special filters)
         if user.role not in ['admin', 'management']:
             qs = qs.filter(
                 Q(directorate=user.directorate) |
-                Q(assignments__assigned_to=user, assignments__is_active=True) |
                 Q(created_by=user)
-            ).distinct()
-
-        # mine=true or assigned_to=me — filter to items assigned to the current user
-        mine = self.request.query_params.get('mine')
-        assigned_to_param = self.request.query_params.get('assigned_to')
-        if mine == 'true' or assigned_to_param == 'me':
-            qs = qs.filter(
-                assignments__assigned_to=user, assignments__is_active=True
             ).distinct()
 
         return qs
@@ -99,7 +89,7 @@ class CorrespondenceListCreateView(generics.ListCreateAPIView):
 
     def get_permissions(self):
         if self.request.method == 'POST':
-            return [IsAdminOrRegistryOfficer()]
+            return [CanManageCorrespondence()]
         return [permissions.IsAuthenticated()]
 
     def perform_create(self, serializer):
@@ -112,16 +102,23 @@ class CorrespondenceDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CorrespondenceDetailSerializer
 
     def get_queryset(self):
-        return Correspondence.objects.select_related(
+        user = self.request.user
+        qs = Correspondence.objects.select_related(
             'created_by', 'division', 'directorate'
         ).prefetch_related(
             'attachments__uploaded_by',
             'status_logs__changed_by',
-            'assignments__assigned_to',
-            'assignments__assigned_to_directorate',
-            'assignments__assigned_by',
             'individual_recipients',
         )
+
+        # Filter based on user permissions
+        if user.role not in ['admin', 'management']:
+            qs = qs.filter(
+                Q(directorate=user.directorate) |
+                Q(created_by=user)
+            ).distinct()
+
+        return qs
 
     def get_serializer_class(self):
         if self.request.method in ['PUT', 'PATCH']:
@@ -129,8 +126,8 @@ class CorrespondenceDetailView(generics.RetrieveUpdateDestroyAPIView):
         return CorrespondenceDetailSerializer
 
     def get_permissions(self):
-        if self.request.method in ['PUT', 'PATCH']:
-            return [IsAdminOrRegistryOfficer()]
+        if self.request.method in ['PUT', 'PATCH', 'DELETE']:
+            return [CanManageCorrespondence()]
         return [permissions.IsAuthenticated()]
 
     def perform_update(self, serializer):
@@ -146,65 +143,8 @@ class CorrespondenceDetailView(generics.RetrieveUpdateDestroyAPIView):
         return Response({'detail': 'Correspondence archived.'}, status=status.HTTP_200_OK)
 
 
-class AssignCorrespondenceView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, pk):
-        try:
-            corr = Correspondence.objects.get(pk=pk)
-        except Correspondence.DoesNotExist:
-            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        serializer = AssignCorrespondenceSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-        data = serializer.validated_data
-
-        # Deactivate existing active assignments
-        Assignment.objects.filter(correspondence=corr, is_active=True).update(is_active=False)
-
-        assigned_to = None
-        assigned_to_dir = None
-
-        if data.get('assigned_to'):
-            try:
-                assigned_to = User.objects.get(pk=data['assigned_to'])
-            except User.DoesNotExist:
-                return Response({'detail': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        if data.get('assigned_to_directorate'):
-            try:
-                assigned_to_dir = Directorate.objects.get(pk=data['assigned_to_directorate'])
-            except Directorate.DoesNotExist:
-                return Response({'detail': 'Directorate not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        assignment = Assignment.objects.create(
-            correspondence=corr,
-            assigned_to=assigned_to,
-            assigned_to_directorate=assigned_to_dir,
-            assigned_by=request.user,
-            note=data.get('note', ''),
-        )
-
-        # Notify assignee
-        if assigned_to:
-            create_notification(
-                recipient=assigned_to,
-                notification_type='assignment',
-                title='New Correspondence Assigned',
-                message=f'You have been assigned: {corr.subject} ({corr.correspondence_id})',
-                correspondence=corr
-            )
-
-        log_action(request.user, 'assign', corr, f'Assigned to {assigned_to or assigned_to_dir}')
-
-        from .serializers import AssignmentSerializer
-        return Response(AssignmentSerializer(assignment).data, status=status.HTTP_201_CREATED)
-
-
 class UpdateStatusView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [CanManageCorrespondence]
 
     def post(self, request, pk):
         try:
@@ -219,6 +159,10 @@ class UpdateStatusView(APIView):
         previous_status = corr.status
         new_status = serializer.validated_data['status']
         remarks = serializer.validated_data.get('remarks', '')
+        
+        # Only allow marking as completed, other statuses are automatic
+        if new_status != Correspondence.Status.COMPLETED:
+            return Response({'detail': 'Status can only be set to completed. Other statuses are updated automatically based on meeting dates.'}, status=status.HTTP_400_BAD_REQUEST)
 
         StatusLog.objects.create(
             correspondence=corr,
@@ -234,17 +178,10 @@ class UpdateStatusView(APIView):
         log_action(request.user, 'status_change', corr,
                    f'Status changed: {previous_status} → {new_status}')
 
-        # Notify creator and current assignee
-        notify_users = set()
+        # Notify creator
         if corr.created_by and corr.created_by != request.user:
-            notify_users.add(corr.created_by)
-        current_assignee = corr.current_assignee
-        if current_assignee and current_assignee != request.user:
-            notify_users.add(current_assignee)
-
-        for user in notify_users:
             create_notification(
-                recipient=user,
+                recipient=corr.created_by,
                 notification_type='status_update',
                 title='Correspondence Status Updated',
                 message=f'{corr.correspondence_id} status changed to {new_status}.',
@@ -255,7 +192,7 @@ class UpdateStatusView(APIView):
 
 
 class AttachmentUploadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [CanManageCorrespondence]
 
     def post(self, request, pk):
         try:
@@ -288,7 +225,7 @@ class AttachmentUploadView(APIView):
         except Attachment.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        if attachment.uploaded_by != request.user and request.user.role not in ['admin', 'registry_officer']:
+        if attachment.uploaded_by != request.user and request.user.role not in ['admin', 'directorate_secretary']:
             return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
         attachment.file.delete(save=False)
@@ -306,13 +243,12 @@ class CalendarEventsView(APIView):
 
         qs = Correspondence.objects.select_related(
             'directorate', 'created_by'
-        ).prefetch_related('assignments').exclude(is_archived=True)
+        ).exclude(is_archived=True)
 
         # Non-admin/management users only see correspondence relevant to them
         if user.role not in ['admin', 'management']:
             qs = qs.filter(
                 Q(directorate=user.directorate) |
-                Q(assignments__assigned_to=user, assignments__is_active=True) |
                 Q(created_by=user)
             ).distinct()
 
@@ -370,7 +306,6 @@ class DashboardStatsView(APIView):
         else:
             base_qs = Correspondence.objects.exclude(is_archived=True).filter(
                 Q(directorate=user.directorate) |
-                Q(assignments__assigned_to=user, assignments__is_active=True) |
                 Q(created_by=user)
             ).distinct()
 
@@ -388,10 +323,6 @@ class DashboardStatsView(APIView):
             'upcoming_meetings': base_qs.filter(
                 meeting_date__date__range=[today, week_end]
             ).count(),
-            'my_assignments': Correspondence.objects.filter(
-                assignments__assigned_to=user,
-                assignments__is_active=True
-            ).exclude(status__in=['completed', 'closed']).count(),
         }
 
         if user.role in ['admin', 'management']:
@@ -426,6 +357,17 @@ class CommentListCreateView(APIView):
         except Correspondence.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
 
+        # Check if user has access to this correspondence
+        user = request.user
+        has_access = (
+            user.role in ['admin', 'management'] or
+            corr.directorate == user.directorate or
+            corr.assignments.filter(assigned_to=user, is_active=True).exists() or
+            corr.created_by == user
+        )
+        if not has_access:
+            return Response({'detail': 'You do not have access to this correspondence.'}, status=status.HTTP_403_FORBIDDEN)
+
         comments = corr.comments.select_related('author').all()
         return Response(CommentSerializer(comments, many=True, context={'request': request}).data)
 
@@ -434,6 +376,17 @@ class CommentListCreateView(APIView):
             corr = Correspondence.objects.get(pk=pk)
         except Correspondence.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Check if user has access to this correspondence
+        user = request.user
+        has_access = (
+            user.role in ['admin', 'management'] or
+            corr.directorate == user.directorate or
+            corr.assignments.filter(assigned_to=user, is_active=True).exists() or
+            corr.created_by == user
+        )
+        if not has_access:
+            return Response({'detail': 'You do not have access to comment on this correspondence.'}, status=status.HTTP_403_FORBIDDEN)
 
         body = request.data.get('body', '').strip()
         if not body:
@@ -474,8 +427,20 @@ class CommentDeleteView(APIView):
     def delete(self, request, pk, comment_id):
         try:
             comment = Comment.objects.get(pk=comment_id, correspondence_id=pk)
+            corr = comment.correspondence
         except Comment.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Check if user has access to this correspondence
+        user = request.user
+        has_access = (
+            user.role in ['admin', 'management'] or
+            corr.directorate == user.directorate or
+            corr.assignments.filter(assigned_to=user, is_active=True).exists() or
+            corr.created_by == user
+        )
+        if not has_access:
+            return Response({'detail': 'You do not have access to this correspondence.'}, status=status.HTTP_403_FORBIDDEN)
 
         if comment.author != request.user and request.user.role not in ['admin']:
             return Response({'detail': 'You cannot delete this comment.'}, status=status.HTTP_403_FORBIDDEN)

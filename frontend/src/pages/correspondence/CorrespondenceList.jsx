@@ -19,15 +19,9 @@ import clsx from 'clsx'
 
 const STATUSES = [
   { value: '', label: 'All Status' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'seen', label: 'Seen' },
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'forwarded', label: 'Forwarded' },
-  { value: 'awaiting_response', label: 'Awaiting Response' },
-  { value: 'responded', label: 'Responded' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'ongoing', label: 'Ongoing' },
   { value: 'completed', label: 'Completed' },
-  { value: 'overdue', label: 'Overdue' },
-  { value: 'closed', label: 'Closed' },
 ]
 
 const STATUS_LABELS = Object.fromEntries(
@@ -55,9 +49,9 @@ const TYPES = [
 
 const TABS = [
   { key: 'all', label: 'All' },
-  { key: 'mine', label: 'My Work' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'overdue', label: 'Overdue' },
+  { key: 'upcoming', label: 'Upcoming' },
+  { key: 'ongoing', label: 'Ongoing' },
+  { key: 'completed', label: 'Completed' },
 ]
 
 function rowUrgencyStyle(item) {
@@ -338,9 +332,9 @@ export default function CorrespondenceList() {
 
   // Tab-driven params override filter status/overdue
   const tabParams = {
-    mine: { assigned_to: 'me' },
-    pending: { status: 'pending' },
-    overdue: { overdue: true },
+    upcoming: { status: 'upcoming' },
+    ongoing: { status: 'ongoing' },
+    completed: { status: 'completed' },
     all: {},
   }[activeTab] || {}
 

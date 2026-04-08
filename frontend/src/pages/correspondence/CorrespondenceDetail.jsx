@@ -51,10 +51,8 @@ export default function CorrespondenceDetail() {
   const { addToast } = useToast()
   const queryClient = useQueryClient()
 
-  const [showAssignModal, setShowAssignModal] = useState(false)
   const [showStatusModal, setShowStatusModal] = useState(false)
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false)
-  const [assignData, setAssignData] = useState({ assigned_to: '', note: '' })
   const [statusData, setStatusData] = useState({ status: '', remarks: '' })
   const [commentBody, setCommentBody] = useState('')
   const [snoozing, setSnoozing] = useState(false)
@@ -78,23 +76,6 @@ export default function CorrespondenceDetail() {
     queryKey: ['comments', id],
     queryFn: () => correspondenceService.listComments(id),
     enabled: !!corr,
-  })
-
-  const { data: users = [] } = useQuery({
-    queryKey: ['users-minimal'],
-    queryFn: () => userService.list({ page_size: 200 }),
-    select: d => d?.results || d || [],
-    enabled: showAssignModal,
-  })
-
-  const assignMutation = useMutation({
-    mutationFn: (data) => correspondenceService.assign(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['correspondence', id] })
-      setShowAssignModal(false)
-      addToast({ type: 'success', title: 'Assigned', message: 'Correspondence has been reassigned.' })
-    },
-    onError: () => addToast({ type: 'error', title: 'Error', message: 'Assignment failed.' }),
   })
 
   const statusMutation = useMutation({
@@ -187,8 +168,7 @@ export default function CorrespondenceDetail() {
     )
   }
 
-  const canEdit = isAdmin || canRegisterCorrespondence || corr.created_by?.id === user?.id
-  const canAssign = isAdmin || canRegisterCorrespondence
+  const canEdit = canRegisterCorrespondence
 
   return (
     <div className="space-y-5 animate-fade-in max-w-5xl mx-auto">
@@ -230,16 +210,11 @@ export default function CorrespondenceDetail() {
 
         {/* Action buttons */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          {canAssign && (
-            <Button size="sm" variant="secondary" onClick={() => setShowAssignModal(true)}>
-              <User size={12} /> Assign
-            </Button>
-          )}
           <Button size="sm" variant="secondary" onClick={() => {
-            setStatusData({ status: corr.status, remarks: '' })
+            setStatusData({ status: 'completed', remarks: '' })
             setShowStatusModal(true)
           }}>
-            <RefreshCw size={12} /> Status
+            <RefreshCw size={12} /> Mark Complete
           </Button>
           {canEdit && (
             <Link to={`/correspondence/${id}/edit`} className="lux-btn lux-btn-secondary lux-btn-sm">
@@ -314,18 +289,6 @@ export default function CorrespondenceDetail() {
               {corr.venue && (
                 <Field label="Venue" value={corr.venue} />
               )}
-              <Field label="Current Assignee">
-                {(() => {
-                  const active = (corr.assignments || []).find(a => a.is_active)
-                  return active?.assigned_to_name ? (
-                    <Link to={`/correspondence?search=${encodeURIComponent(active.assigned_to_name)}`}
-                      className="text-[13.5px] no-underline hover:underline"
-                      style={{ color: 'var(--accent-blue)' }}>
-                      {active.assigned_to_name}
-                    </Link>
-                  ) : <span className="text-[13.5px]" style={{ color: 'var(--text-tertiary)' }}>Unassigned</span>
-                })()}
-              </Field>
             </div>
 
             {corr.action_required && (
@@ -624,71 +587,21 @@ export default function CorrespondenceDetail() {
         </div>
       </div>
 
-      {/* Assign Modal */}
-      <Modal
-        isOpen={showAssignModal}
-        onClose={() => setShowAssignModal(false)}
-        title="Assign Correspondence"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setShowAssignModal(false)}>Cancel</Button>
-            <Button
-              variant="primary"
-              loading={assignMutation.isPending}
-              disabled={!assignData.assigned_to}
-              onClick={() => assignMutation.mutate(assignData)}
-            >
-              Assign
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4 py-2">
-          <div>
-            <label className="text-[13px] font-[500] block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-              Assign to *
-            </label>
-            <select
-              className="lux-input"
-              value={assignData.assigned_to}
-              onChange={e => setAssignData(d => ({ ...d, assigned_to: e.target.value }))}
-            >
-              <option value="">Select person…</option>
-              {users.map(u => (
-                <option key={u.id} value={u.id}>{u.full_name} — {u.directorate_name || 'No directorate'}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-[13px] font-[500] block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-              Note (optional)
-            </label>
-            <textarea
-              className="lux-textarea"
-              rows={3}
-              value={assignData.note}
-              onChange={e => setAssignData(d => ({ ...d, note: e.target.value }))}
-              placeholder="Assignment instructions or context…"
-            />
-          </div>
-        </div>
-      </Modal>
-
       {/* Status Modal */}
       <Modal
         isOpen={showStatusModal}
         onClose={() => setShowStatusModal(false)}
-        title="Update Status"
+        title="Mark as Completed"
         footer={
           <>
             <Button variant="ghost" onClick={() => setShowStatusModal(false)}>Cancel</Button>
             <Button
               variant="primary"
               loading={statusMutation.isPending}
-              disabled={!statusData.status || statusData.status === corr?.status}
+              disabled={statusData.status !== 'completed' || corr?.status === 'completed'}
               onClick={() => statusMutation.mutate(statusData)}
             >
-              Update
+              Mark Complete
             </Button>
           </>
         }
@@ -703,9 +616,8 @@ export default function CorrespondenceDetail() {
               value={statusData.status}
               onChange={e => setStatusData(d => ({ ...d, status: e.target.value }))}
             >
-              {STATUSES.map(s => (
-                <option key={s} value={s}>{s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</option>
-              ))}
+              <option value="">Select status…</option>
+              <option value="completed">Completed</option>
             </select>
           </div>
           <div>

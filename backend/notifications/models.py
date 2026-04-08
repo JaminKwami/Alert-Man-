@@ -12,6 +12,7 @@ class Notification(models.Model):
         OVERDUE = 'overdue', 'Overdue'
         REMINDER = 'reminder', 'Reminder'
         GENERAL = 'general', 'General'
+        EMAIL_FAILURE = 'email_failure', 'Email Delivery Failure'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     recipient = models.ForeignKey(
@@ -38,3 +39,44 @@ class Notification(models.Model):
 
     def __str__(self):
         return f'[{self.notification_type}] {self.title} → {self.recipient.full_name}'
+
+
+class EmailHealthCheck(models.Model):
+    class Status(models.TextChoices):
+        SUCCESS = 'success', 'Success'
+        FAILURE = 'failure', 'Failure'
+        PENDING = 'pending', 'Pending'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipient_email = models.EmailField()
+    recipient_name = models.CharField(max_length=200)
+    recipient_type = models.CharField(max_length=50, help_text='User role or Alert Recipient type')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    error_message = models.TextField(blank=True)
+    test_sent_at = models.DateTimeField(auto_now_add=True)
+    response_received_at = models.DateTimeField(null=True, blank=True)
+    last_successful_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'email_health_checks'
+        ordering = ['-test_sent_at']
+        indexes = [
+            models.Index(fields=['recipient_email']),
+            models.Index(fields=['status']),
+            models.Index(fields=['test_sent_at']),
+        ]
+
+    def __str__(self):
+        return f'Email check: {self.recipient_email} - {self.status}'
+
+    @property
+    def is_healthy(self):
+        """Check if this email address is considered healthy"""
+        if self.status == self.Status.SUCCESS:
+            return True
+        # Consider it unhealthy if last successful check was more than 7 days ago
+        if self.last_successful_at:
+            from django.utils import timezone
+            seven_days_ago = timezone.now() - timezone.timedelta(days=7)
+            return self.last_successful_at > seven_days_ago
+        return False

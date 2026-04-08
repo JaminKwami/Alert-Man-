@@ -2,8 +2,8 @@ from rest_framework import generics, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Directorate, Division, AlertRecipient
-from .serializers import DirectorateSerializer, DivisionSerializer, AlertRecipientSerializer
+from .models import Directorate, Division, AlertRecipient, Staff, StaffGroup
+from .serializers import DirectorateSerializer, DivisionSerializer, AlertRecipientSerializer, StaffSerializer, StaffGroupSerializer, StaffGroupCreateSerializer
 from accounts.permissions import IsAdminOrReadOnly
 
 
@@ -106,5 +106,131 @@ class AlertRecipientDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
     def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save()
+
+
+class StaffListCreateView(generics.ListCreateAPIView):
+    serializer_class = StaffSerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['is_active', 'directorate']
+    search_fields = ['full_name', 'email', 'position']
+    ordering_fields = ['full_name', 'created_at']
+    ordering = ['full_name']
+
+    def get_queryset(self):
+        return Staff.objects.select_related('directorate').all()
+
+    def get_permissions(self):
+        from rest_framework import permissions
+        if self.request.method == 'POST':
+            # Only admins and directorate secretaries can create staff
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        # Check if user is admin or secretary of the directorate
+        user = self.request.user
+        directorate = serializer.validated_data['directorate']
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can add staff.")
+        serializer.save()
+
+
+class StaffDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Staff.objects.select_related('directorate').all()
+    serializer_class = StaffSerializer
+
+    def get_permissions(self):
+        from rest_framework import permissions
+        if self.request.method in ['PUT', 'PATCH', 'DELETE']:
+            # Only admins and directorate secretaries can modify staff
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated()]
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        instance = self.get_object()
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == instance.directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can modify staff.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == instance.directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can delete staff.")
+        instance.is_active = False
+        instance.save()
+
+
+class StaffGroupListCreateView(generics.ListCreateAPIView):
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['is_active', 'directorate']
+    search_fields = ['name', 'description']
+    ordering_fields = ['name', 'created_at']
+    ordering = ['name']
+
+    def get_queryset(self):
+        return StaffGroup.objects.select_related('directorate', 'created_by').prefetch_related('members').all()
+
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return StaffGroupCreateSerializer
+        return StaffGroupSerializer
+
+    def get_permissions(self):
+        from rest_framework import permissions
+        if self.request.method == 'POST':
+            # Only admins and directorate secretaries can create groups
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        # Check if user is admin or secretary of the directorate
+        user = self.request.user
+        directorate = serializer.validated_data['directorate']
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can create staff groups.")
+        serializer.save(created_by=user)
+
+
+class StaffGroupDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = StaffGroup.objects.select_related('directorate', 'created_by').prefetch_related('members').all()
+
+    def get_serializer_class(self):
+        if self.request.method in ['PUT', 'PATCH']:
+            return StaffGroupCreateSerializer
+        return StaffGroupSerializer
+
+    def get_permissions(self):
+        from rest_framework import permissions
+        if self.request.method in ['PUT', 'PATCH', 'DELETE']:
+            # Only admins and directorate secretaries can modify groups
+            return [permissions.IsAuthenticated()]
+        return [permissions.IsAuthenticated()]
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        instance = self.get_object()
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == instance.directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can modify staff groups.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if not (user.is_admin or
+                (user.role == 'directorate_secretary' and user.directorate == instance.directorate)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins or the directorate secretary can delete staff groups.")
         instance.is_active = False
         instance.save()

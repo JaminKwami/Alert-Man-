@@ -12,11 +12,7 @@ import { Camera, Shield, Mail, Hash, Phone } from 'lucide-react'
 
 const ROLE_LABELS = {
   admin: 'Administrator',
-  registry_officer: 'Registry Officer',
   directorate_secretary: 'Directorate Secretary',
-  directorate_head: 'Directorate Head',
-  staff: 'Staff',
-  management: 'Management',
 }
 
 export default function ProfilePage() {

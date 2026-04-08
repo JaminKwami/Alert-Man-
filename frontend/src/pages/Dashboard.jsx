@@ -11,7 +11,7 @@ import Spinner from '../components/ui/Spinner'
 import { format, formatDistanceToNowStrict, parseISO } from 'date-fns'
 
 export default function Dashboard() {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isSecretary } = useAuth()
   const navigate = useNavigate()
 
   const { data: stats, isLoading } = useQuery({
@@ -61,13 +61,15 @@ export default function Dashboard() {
             {format(new Date(), 'EEEE, d MMMM yyyy')}
           </p>
         </div>
-        <Link
-          to="/correspondence/new"
-          className="lux-btn lux-btn-primary lux-btn-md hidden sm:inline-flex flex-shrink-0"
-        >
-          <Mail size={14} />
-          New Correspondence
-        </Link>
+        {isSecretary && (
+          <Link
+            to="/correspondence/new"
+            className="lux-btn lux-btn-primary lux-btn-md hidden sm:inline-flex flex-shrink-0"
+          >
+            <Mail size={14} />
+            New Correspondence
+          </Link>
+        )}
       </div>
 
       {/* ── Overdue urgency banner ── */}
@@ -147,7 +149,6 @@ export default function Dashboard() {
               { label: 'In Progress', val: stats?.in_progress, color: 'var(--accent-blue)', to: '/correspondence?status=in_progress' },
               { label: 'Due This Week', val: stats?.due_this_week, color: 'var(--accent-indigo)', to: '/correspondence?upcoming=true' },
               { label: 'Upcoming Meetings', val: stats?.upcoming_meetings, color: 'var(--accent-teal)', to: '/correspondence?view=calendar' },
-              { label: 'My Assignments', val: stats?.my_assignments, color: 'var(--accent-pink)', to: '/correspondence?mine=true' },
             ].map(m => (
               <Link key={m.label} to={m.to}
                 className="flex items-center gap-1.5 text-[12px] no-underline hover:opacity-80 transition-opacity"
@@ -186,7 +187,9 @@ export default function Dashboard() {
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center flex-1">
               <Mail size={28} className="mb-3" style={{ color: 'var(--text-tertiary)' }} />
               <p className="text-[14px] font-[500] mb-1" style={{ color: 'var(--text-primary)' }}>No correspondence yet</p>
-              <Link to="/correspondence/new" className="lux-btn lux-btn-tinted lux-btn-sm mt-2">Log First Item</Link>
+              {isSecretary && (
+                <Link to="/correspondence/new" className="lux-btn lux-btn-tinted lux-btn-sm mt-2">Log First Item</Link>
+              )}
             </div>
           ) : (
             <div>

@@ -17,7 +17,7 @@ class ReminderListView(APIView):
         today = timezone.now().date()
         three_days = today + timezone.timedelta(days=3)
 
-        if user.role in ['admin', 'management']:
+        if user.role == 'admin':
             base_qs = Correspondence.objects.exclude(is_archived=True)
         else:
             base_qs = Correspondence.objects.exclude(is_archived=True).filter(

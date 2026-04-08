@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Users, Plus, Edit, UserX, Shield } from 'lucide-react'
@@ -14,11 +14,7 @@ import Spinner from '../../components/ui/Spinner'
 
 const ROLES = [
   { value: 'admin', label: 'Administrator' },
-  { value: 'registry_officer', label: 'Registry Officer' },
   { value: 'directorate_secretary', label: 'Directorate Secretary' },
-  { value: 'directorate_head', label: 'Directorate Head' },
-  { value: 'staff', label: 'Staff' },
-  { value: 'management', label: 'Management' },
 ]
 
 function UserModal({ open, onClose, initial, departments }) {
@@ -26,7 +22,7 @@ function UserModal({ open, onClose, initial, departments }) {
   const queryClient = useQueryClient()
   const isEdit = !!initial
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({
     defaultValues: isEdit ? {
       full_name: initial.full_name,
       email: initial.email,
@@ -35,16 +31,38 @@ function UserModal({ open, onClose, initial, departments }) {
       staff_grade: initial.staff_grade || '',
       directorate: initial.directorate || '',
       phone: initial.phone || '',
-    } : { role: 'staff', staff_grade: '' },
+    } : { role: 'directorate_secretary', staff_grade: '' },
   })
 
+  // Reset form when initial data changes
+  useEffect(() => {
+    if (initial) {
+      reset({
+        full_name: initial.full_name,
+        email: initial.email,
+        staff_id: initial.staff_id,
+        role: initial.role,
+        staff_grade: initial.staff_grade || '',
+        directorate: initial.directorate || '',
+        phone: initial.phone || '',
+      })
+    } else {
+      reset({ role: 'directorate_secretary', staff_grade: '' })
+    }
+  }, [initial, reset])
+
   const mutation = useMutation({
-    mutationFn: (data) =>
-      isEdit ? userService.update(initial.id, data) : userService.create(data),
+    mutationFn: async (data) => {
+      if (isEdit && initial?.id) {
+        return userService.update(initial.id, data)
+      } else {
+        return userService.create(data)
+      }
+    },
     onSuccess: () => {
+      onClose()
       queryClient.invalidateQueries({ queryKey: ['users'] })
       addToast({ type: 'success', title: isEdit ? 'User updated' : 'User created' })
-      onClose()
     },
     onError: (err) => {
       const data = err?.response?.data

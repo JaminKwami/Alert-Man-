@@ -69,6 +69,80 @@ class Directorate(models.Model):
         return self.members.filter(is_active=True).count()
 
 
+class Staff(models.Model):
+    """
+    Individual staff members within a directorate with their contact information.
+    Used for granular email notifications and recipient selection.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    directorate = models.ForeignKey(
+        Directorate,
+        on_delete=models.CASCADE,
+        related_name='staff_members'
+    )
+    full_name = models.CharField(max_length=200)
+    email = models.EmailField(unique=True)
+    position = models.CharField(max_length=200, blank=True, help_text='Job title or position')
+    phone = models.CharField(max_length=20, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'staff'
+        ordering = ['full_name']
+        unique_together = ['directorate', 'email']
+
+    def __str__(self):
+        return f'{self.full_name} - {self.directorate.name}'
+
+
+class StaffGroup(models.Model):
+    """
+    Groups of staff within a directorate for targeted notifications.
+    Allows secretaries to send to specific teams or departments.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    directorate = models.ForeignKey(
+        Directorate,
+        on_delete=models.CASCADE,
+        related_name='staff_groups'
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    members = models.ManyToManyField(
+        Staff,
+        related_name='groups',
+        blank=True
+    )
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_staff_groups'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'staff_groups'
+        ordering = ['name']
+        unique_together = ['directorate', 'name']
+
+    def __str__(self):
+        return f'{self.name} - {self.directorate.name}'
+
+    @property
+    def member_count(self):
+        return self.members.filter(is_active=True).count()
+
+    @property
+    def member_emails(self):
+        """Get list of active member email addresses"""
+        return list(self.members.filter(is_active=True).values_list('email', flat=True))
+
+
 class AlertRecipient(models.Model):
     """
     Admin-managed catalog of named entities (individuals or groups) with email

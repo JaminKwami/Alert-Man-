@@ -82,7 +82,7 @@ class OfficerReportView(APIView):
 
     def get(self, request):
         today = timezone.now().date()
-        users = User.objects.filter(is_active=True).exclude(role='management')
+        users = User.objects.filter(is_active=True, role__in=['admin', 'directorate_secretary'])
         result = []
         for user in users:
             qs = Correspondence.objects.filter(
@@ -149,7 +149,7 @@ class ReportSummaryView(APIView):
     def _base_qs(self, request):
         user = request.user
         qs = Correspondence.objects.exclude(is_archived=True)
-        if user.role not in ['admin', 'management']:
+        if user.role != 'admin':
             qs = qs.filter(
                 Q(directorate=user.directorate) |
                 Q(assignments__assigned_to=user, assignments__is_active=True) |
@@ -163,7 +163,7 @@ def _base_qs(self, request):
     from correspondence.models import Correspondence
     user = request.user
     qs = Correspondence.objects.exclude(is_archived=True)
-    if user.role not in ['admin', 'management']:
+    if user.role != 'admin':
         qs = qs.filter(
             Q(directorate=user.directorate) |
             Q(assignments__assigned_to=user, assignments__is_active=True) |

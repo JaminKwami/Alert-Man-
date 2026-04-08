@@ -3,6 +3,7 @@ from .views import (
     NotificationListView, NotificationDetailView,
     MarkReadView, MarkAllReadView, UnreadCountView,
     NotificationDeleteView, ClearAllNotificationsView,
+    EmailHealthListView, EmailHealthSummaryView, RunEmailHealthCheckView,
 )
 
 urlpatterns = [
@@ -13,4 +14,9 @@ urlpatterns = [
     path('<uuid:pk>/', NotificationDetailView.as_view(), name='notification-detail'),
     path('<uuid:pk>/read/', MarkReadView.as_view(), name='mark-read'),
     path('<uuid:pk>/delete/', NotificationDeleteView.as_view(), name='notification-delete'),
+
+    # Email Health Monitoring
+    path('email-health/', EmailHealthListView.as_view(), name='email-health-list'),
+    path('email-health/summary/', EmailHealthSummaryView.as_view(), name='email-health-summary'),
+    path('email-health/run-check/', RunEmailHealthCheckView.as_view(), name='run-email-health-check'),
 ]

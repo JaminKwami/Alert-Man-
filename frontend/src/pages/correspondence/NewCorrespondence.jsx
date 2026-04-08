@@ -2,14 +2,14 @@
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, Users, User, X, Search } from 'lucide-react'
-import { correspondenceService, departmentService, userService } from '../../services'
+import { ArrowLeft, Users, X, Search, Building, Check, User, Users2, Mail } from 'lucide-react'
+import { correspondenceService, departmentService, alertRecipientService, staffService, staffGroupService } from '../../services'
 import { useToast } from '../../components/ui/Toast'
 import Button from '../../components/ui/Button'
 import { Input, Textarea, Select } from '../../components/ui/Input'
 
 const TYPE_OPTIONS = [
-  { value: '', label: 'Select typeâ€¦' },
+  { value: '', label: 'Select type...' },
   { value: 'letter', label: 'Letter' },
   { value: 'memo', label: 'Memo' },
   { value: 'meeting_notice', label: 'Meeting Notice' },
@@ -26,21 +26,45 @@ const PRIORITY_OPTIONS = [
   { value: 'urgent', label: 'Urgent' },
 ]
 
-const STAFF_GROUPS = [
-  { value: 'general', label: 'General Staff', description: 'All general-grade staff members' },
-  { value: 'senior', label: 'Senior Staff', description: 'Senior-grade staff members' },
-  { value: 'junior', label: 'Junior Staff', description: 'Junior-grade staff members' },
-]
+function RecipientPill({ name, type, onRemove }) {
+  const getIcon = () => {
+    switch (type) {
+      case 'staff': return <User size={11} />
+      case 'group': return <Users2 size={11} />
+      case 'directorate': return <Building size={11} />
+      case 'alert': return <Mail size={11} />
+      default: return <Users size={11} />
+    }
+  }
 
-function RecipientPill({ name, onRemove }) {
+  const getColor = () => {
+    switch (type) {
+      case 'staff': return 'rgba(52, 199, 89, 0.08)'
+      case 'group': return 'rgba(255, 149, 0, 0.08)'
+      case 'directorate': return 'rgba(0, 122, 255, 0.08)'
+      case 'alert': return 'rgba(142, 142, 147, 0.08)'
+      default: return 'rgba(0,122,255,0.08)'
+    }
+  }
+
+  const getBorderColor = () => {
+    switch (type) {
+      case 'staff': return 'rgba(52, 199, 89, 0.18)'
+      case 'group': return 'rgba(255, 149, 0, 0.18)'
+      case 'directorate': return 'rgba(0, 122, 255, 0.18)'
+      case 'alert': return 'rgba(142, 142, 147, 0.18)'
+      default: return 'rgba(0,122,255,0.18)'
+    }
+  }
+
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
       padding: '3px 10px 3px 8px', borderRadius: 20, fontSize: 12.5, fontWeight: 500,
-      background: 'rgba(0,122,255,0.08)', color: 'var(--accent-blue)',
-      border: '1px solid rgba(0,122,255,0.18)',
+      background: getColor(), color: 'var(--text-primary)',
+      border: `1px solid ${getBorderColor()}`,
     }}>
-      <User size={11} />
+      {getIcon()}
       {name}
       <button type="button" onClick={onRemove} style={{
         lineHeight: 1, background: 'none', border: 'none', cursor: 'pointer',
@@ -52,57 +76,164 @@ function RecipientPill({ name, onRemove }) {
   )
 }
 
-function StaffPicker({ selectedIds, onToggle, directorateId }) {
+function RecipientSelector({ selectedRecipients, onToggleRecipient }) {
+  const [activeTab, setActiveTab] = useState('directorate')
   const [query, setQuery] = useState('')
-  const { data: usersData } = useQuery({
-    queryKey: ['users-for-picker', directorateId],
-    queryFn: () => userService.list({ page_size: 300, ...(directorateId ? { directorate: directorateId } : {}) }),
+
+  // Fetch data for different recipient types
+  const { data: directoratesData } = useQuery({
+    queryKey: ['directorates-for-recipients'],
+    queryFn: () => departmentService.list(),
     select: d => d?.results || d || [],
   })
-  const users = (usersData || []).filter(u =>
-    u.full_name.toLowerCase().includes(query.toLowerCase()) ||
-    (u.staff_id || '').toLowerCase().includes(query.toLowerCase())
+
+  const { data: staffData } = useQuery({
+    queryKey: ['staff-for-recipients'],
+    queryFn: () => staffService.list(),
+    select: d => d?.results || d || [],
+  })
+
+  const { data: groupsData } = useQuery({
+    queryKey: ['staff-groups-for-recipients'],
+    queryFn: () => staffGroupService.list(),
+    select: d => d?.results || d || [],
+  })
+
+  const { data: alertRecipientsData } = useQuery({
+    queryKey: ['alert-recipients-for-picker'],
+    queryFn: () => alertRecipientService.list(),
+    select: d => d?.results || d || [],
+  })
+
+  const directorates = (directoratesData || []).filter(d =>
+    d.name.toLowerCase().includes(query.toLowerCase()) && d.is_active
   )
+
+  const staff = (staffData || []).filter(s =>
+    (s.full_name.toLowerCase().includes(query.toLowerCase()) ||
+     s.email.toLowerCase().includes(query.toLowerCase())) && s.is_active
+  )
+
+  const groups = (groupsData || []).filter(g =>
+    g.name.toLowerCase().includes(query.toLowerCase()) && g.is_active
+  )
+
+  const alertRecipients = (alertRecipientsData || []).filter(r =>
+    r.name.toLowerCase().includes(query.toLowerCase()) && r.is_active
+  )
+
+  const getCurrentData = () => {
+    switch (activeTab) {
+      case 'directorate': return directorates
+      case 'staff': return staff
+      case 'group': return groups
+      case 'alert': return alertRecipients
+      default: return []
+    }
+  }
+
+  const getSelectedIds = (type) => {
+    return selectedRecipients.filter(r => r.type === type).map(r => r.id)
+  }
+
+  const handleToggle = (item, type) => {
+    const recipient = {
+      id: item.id,
+      name: type === 'directorate' ? item.name : type === 'staff' ? item.full_name : item.name,
+      type,
+      data: item
+    }
+    onToggleRecipient(recipient)
+  }
+
+  const tabs = [
+    { id: 'directorate', label: 'Directorates', icon: Building, count: directorates.length },
+    { id: 'group', label: 'Groups', icon: Users2, count: groups.length },
+    { id: 'staff', label: 'Staff', icon: User, count: staff.length },
+    { id: 'alert', label: 'Others', icon: Mail, count: alertRecipients.length },
+  ]
+
   return (
     <div style={{ border: '1px solid var(--border-default)', borderRadius: 10, overflow: 'hidden', background: 'var(--bg-surface)' }}>
+      {/* Tabs */}
+      <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)' }}>
+        {tabs.map(tab => {
+          const Icon = tab.icon
+          const isActive = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              style={{
+                flex: 1, padding: '12px 16px', border: 'none',
+                background: isActive ? 'var(--bg-elevated)' : 'transparent',
+                borderBottom: isActive ? '2px solid var(--accent-blue)' : '2px solid transparent',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
+                fontSize: 13, fontWeight: isActive ? 600 : 500,
+                color: isActive ? 'var(--accent-blue)' : 'var(--text-secondary)',
+              }}
+            >
+              <Icon size={14} />
+              {tab.label}
+              <span style={{
+                background: isActive ? 'var(--accent-blue)' : 'var(--bg-tertiary)',
+                color: isActive ? '#fff' : 'var(--text-tertiary)',
+                padding: '2px 6px', borderRadius: 10, fontSize: 11, fontWeight: 600,
+              }}>
+                {tab.count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Search */}
       <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 8 }}>
         <Search size={13} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
         <input value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="Search by name or staff IDâ€¦"
+          placeholder={`Search ${activeTab}s...`}
           style={{ flex: 1, border: 'none', outline: 'none', fontSize: 13, background: 'transparent', color: 'var(--text-primary)' }} />
       </div>
-      <div style={{ maxHeight: 220, overflowY: 'auto' }}>
-        {users.length === 0 ? (
-          <p style={{ padding: '12px 14px', fontSize: 12.5, color: 'var(--text-tertiary)', margin: 0 }}>
-            {query ? 'No staff match that search.' : 'No staff found.'}
+
+      {/* List */}
+      <div style={{ maxHeight: 280, overflowY: 'auto' }}>
+        {getCurrentData().length === 0 ? (
+          <p style={{ padding: '20px 16px', fontSize: 13, color: 'var(--text-tertiary)', margin: 0, textAlign: 'center' }}>
+            {query ? `No ${activeTab}s match that search.` : `No ${activeTab}s found.`}
           </p>
-        ) : users.map(u => {
-          const selected = selectedIds.includes(u.id)
+        ) : getCurrentData().map(item => {
+          const selected = getSelectedIds(activeTab).includes(item.id)
+          const displayName = activeTab === 'directorate' ? item.name :
+                             activeTab === 'staff' ? item.full_name : item.name
+          const subtitle = activeTab === 'staff' ? item.email :
+                          activeTab === 'directorate' ? item.code :
+                          activeTab === 'group' ? `${item.member_count} members` : item.email
+
           return (
-            <button key={u.id} type="button" onClick={() => onToggle(u)} style={{
-              width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-              padding: '8px 12px', border: 'none',
+            <button key={item.id} type="button" onClick={() => handleToggle(item, activeTab)} style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+              padding: '10px 14px', border: 'none',
               borderBottom: '1px solid var(--border-subtle)',
               background: selected ? 'rgba(0,122,255,0.05)' : 'transparent',
               cursor: 'pointer', textAlign: 'left',
             }}>
               <div style={{
-                width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
+                width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
                 background: selected ? 'var(--accent-blue)' : 'var(--bg-elevated)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 10, fontWeight: 700, color: selected ? '#fff' : 'var(--text-secondary)',
+                fontSize: 12, fontWeight: 700, color: selected ? '#fff' : 'var(--text-secondary)',
               }}>
-                {(u.initials || u.full_name.substring(0, 2)).toUpperCase()}
+                {displayName.substring(0, 2).toUpperCase()}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{u.full_name}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)' }}>{displayName}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
-                  {[u.staff_id, u.staff_grade ? `${u.staff_grade} staff` : null, u.directorate_name].filter(Boolean).join(' Â· ')}
+                  {subtitle}
                 </div>
               </div>
               {selected && (
-                <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <div style={{ width: 18, height: 18, borderRadius: '50%', background: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Check size={11} style={{ color: '#fff' }} />
                 </div>
               )}
             </button>
@@ -118,15 +249,12 @@ export default function NewCorrespondence() {
   const { addToast } = useToast()
   const queryClient = useQueryClient()
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm({
+  const { register, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { priority: 'normal' }
   })
 
-  const selectedDirectorate = watch('directorate')
-
-  const [selectedUsers, setSelectedUsers] = useState([])
-  const [selectedGroups, setSelectedGroups] = useState([])
-  const [showStaffPicker, setShowStaffPicker] = useState(false)
+  const [selectedRecipients, setSelectedRecipients] = useState([])
+  const [showRecipientPicker, setShowRecipientPicker] = useState(false)
 
   const { data: departmentsData } = useQuery({
     queryKey: ['departments'],
@@ -148,22 +276,23 @@ export default function NewCorrespondence() {
     },
   })
 
-  const toggleUser = (u) => setSelectedUsers(prev =>
-    prev.find(x => x.id === u.id) ? prev.filter(x => x.id !== u.id) : [...prev, { id: u.id, full_name: u.full_name }]
-  )
-
-  const toggleGroup = (value) => setSelectedGroups(prev =>
-    prev.includes(value) ? prev.filter(g => g !== value) : [...prev, value]
+  const toggleRecipient = (recipient) => setSelectedRecipients(prev =>
+    prev.find(r => r.type === recipient.type && r.id === recipient.id)
+      ? prev.filter(r => !(r.type === recipient.type && r.id === recipient.id))
+      : [...prev, recipient]
   )
 
   const onSubmit = (values) => {
     const clean = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && v !== undefined))
-    clean.individual_recipients = selectedUsers.map(u => u.id)
-    clean.recipient_groups = selectedGroups
+
+    // Categorize recipients by type
+    clean.recipient_staff = selectedRecipients.filter(r => r.type === 'staff').map(r => r.id)
+    clean.recipient_groups = selectedRecipients.filter(r => r.type === 'group').map(r => r.id)
+    clean.recipient_directorates = selectedRecipients.filter(r => r.type === 'directorate').map(r => r.id)
+    clean.alert_recipients = selectedRecipients.filter(r => r.type === 'alert').map(r => r.id)
+
     mutation.mutate(clean)
   }
-
-  const recipientCount = selectedUsers.length + selectedGroups.length
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 animate-fade-in">
@@ -181,151 +310,216 @@ export default function NewCorrespondence() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-
-        {/* â”€â”€ Core Details â”€â”€ */}
-        <div className="lux-card p-6 space-y-5">
-          <h2 className="text-[12px] font-[700] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-            Correspondence Details
+      <form onSubmit={handleSubmit(onSubmit)} className="lux-card p-6 space-y-6">
+        {/* Basic Information */}
+        <div className="space-y-5">
+          <h2 className="text-[16px] font-[600]" style={{ color: 'var(--text-primary)' }}>
+            Basic Information
           </h2>
 
-          <Input label="Subject *" {...register('subject', { required: 'Subject is required' })}
-            error={errors.subject?.message} placeholder="Brief description of the correspondence" />
-
-          <div className="grid grid-cols-2 gap-4">
-            <Select label="Type *" {...register('correspondence_type', { required: 'Type is required' })}
-              error={errors.correspondence_type?.message} options={TYPE_OPTIONS} />
-            <Select label="Priority *" {...register('priority', { required: true })} options={PRIORITY_OPTIONS} />
-          </div>
-
-          <Input label="Sender / From *" {...register('sender', { required: 'Sender is required' })}
-            error={errors.sender?.message} placeholder="Name, organisation, or department" />
-
-          <div className="grid grid-cols-2 gap-4">
-            <Input label="Reference Number" {...register('reference_number')} placeholder="e.g. OAG/REF/2024/001" />
-            <Select label="Directorate" {...register('directorate')}
-              options={[{ value: '', label: 'Select directorateâ€¦' }, ...departments.map(d => ({ value: d.id, label: d.name }))]} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Input type="date" label="Date Received *" {...register('date_received', { required: 'Date received is required' })}
-              error={errors.date_received?.message} />
-            <Input type="date" label="Due / Response Date" {...register('due_date')} />
-          </div>
-
-          <Input type="datetime-local" label="Meeting Date &amp; Time" {...register('meeting_date')}
-            hint="For meeting notices and event invitations" />
-
-          <Input label="Venue" {...register('venue')} placeholder="e.g. Conference Room A, Head Office"
-            hint="Location for meetings or events" />
-
-          <Textarea label="Action Required" {...register('action_required')} rows={3}
-            placeholder="Describe the action needed from recipientsâ€¦" />
-
-          <Textarea label="Remarks" {...register('remarks')} rows={2} placeholder="Any additional notesâ€¦" />
-        </div>
-
-        {/* â”€â”€ Recipients â”€â”€ */}
-        <div className="lux-card p-6 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <h2 className="text-[12px] font-[700] uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                Recipients
-              </h2>
-              <p className="text-[12.5px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                Who should receive this? Notifications will be sent to their emails.
-              </p>
-            </div>
-            {recipientCount > 0 && (
-              <span style={{ fontSize: 11.5, fontWeight: 600, padding: '2px 9px', borderRadius: 20, background: 'rgba(0,122,255,0.1)', color: 'var(--accent-blue)' }}>
-                {recipientCount} recipient{recipientCount !== 1 ? 's' : ''}
-              </span>
-            )}
-          </div>
-
-          {/* Staff Groups */}
-          <div>
-            <p className="text-[12.5px] font-[600] mb-3 flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-              <Users size={13} /> By Staff Group
-            </p>
-            <div className="flex flex-col gap-2">
-              {STAFF_GROUPS.map(group => {
-                const checked = selectedGroups.includes(group.value)
-                return (
-                  <div key={group.value} onClick={() => toggleGroup(group.value)} style={{
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '10px 14px', borderRadius: 10, cursor: 'pointer',
-                    border: `1.5px solid ${checked ? 'var(--accent-blue)' : 'var(--border-default)'}`,
-                    background: checked ? 'rgba(0,122,255,0.04)' : 'var(--bg-elevated)',
-                    transition: 'all 0.15s',
-                  }}>
-                    <div style={{
-                      width: 18, height: 18, borderRadius: 5, flexShrink: 0,
-                      border: `2px solid ${checked ? 'var(--accent-blue)' : 'var(--border-default)'}`,
-                      background: checked ? 'var(--accent-blue)' : 'transparent',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      transition: 'all 0.15s',
-                    }}>
-                      {checked && <svg width="9" height="7" viewBox="0 0 9 7" fill="none"><path d="M1 3.5L3.5 6L8 1" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, color: checked ? 'var(--accent-blue)' : 'var(--text-primary)' }}>{group.label}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>
-                        {group.description}{selectedDirectorate ? ' in selected directorate' : ' across all directorates'}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Divider */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
-            <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)', flexShrink: 0 }}>or add individuals</span>
-            <div style={{ flex: 1, height: 1, background: 'var(--border-subtle)' }} />
-          </div>
-
-          {/* Individual picker */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-[12.5px] font-[600] flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
-                <User size={13} /> Individual Staff Members
-              </p>
-              <button type="button" onClick={() => setShowStaffPicker(o => !o)}
-                className="lux-btn lux-btn-ghost lux-btn-sm" style={{ fontSize: 12 }}>
-                {showStaffPicker ? 'Hide list' : 'Browse & select'}
-              </button>
-            </div>
-
-            {selectedUsers.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                {selectedUsers.map(u => <RecipientPill key={u.id} name={u.full_name} onRemove={() => toggleUser(u)} />)}
-              </div>
-            )}
-
-            {showStaffPicker && (
-              <StaffPicker
-                selectedIds={selectedUsers.map(u => u.id)}
-                onToggle={toggleUser}
-                directorateId={selectedDirectorate || null}
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Subject *
+              </label>
+              <Input
+                {...register('subject', { required: 'Subject is required' })}
+                placeholder="Brief description of the correspondence"
+                error={errors.subject?.message}
               />
-            )}
+            </div>
 
-            {!showStaffPicker && selectedUsers.length === 0 && (
-              <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)' }}>
-                No individuals selected. Click "Browse &amp; select" to add specific staff members.
-              </p>
-            )}
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Type *
+              </label>
+              <Select
+                {...register('correspondence_type', { required: 'Type is required' })}
+                options={TYPE_OPTIONS}
+                error={errors.correspondence_type?.message}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Priority
+              </label>
+              <Select
+                {...register('priority')}
+                options={PRIORITY_OPTIONS}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Directorate
+              </label>
+              <Select
+                {...register('directorate')}
+                options={[
+                  { value: '', label: 'Select directorate...' },
+                  ...departments.flatMap(d => d.directorates?.map(dir => ({
+                    value: dir.id,
+                    label: `${dir.name} (${d.name})`
+                  })) || [])
+                ]}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Sender
+              </label>
+              <Input
+                {...register('sender')}
+                placeholder="Who sent this correspondence"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Reference Number
+              </label>
+              <Input
+                {...register('reference_number')}
+                placeholder="Official reference or tracking number"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Date Received *
+              </label>
+              <Input
+                type="date"
+                {...register('date_received', { required: 'Date received is required' })}
+                error={errors.date_received?.message}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Due Date
+              </label>
+              <Input
+                type="date"
+                {...register('due_date')}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Meeting Date & Time
+              </label>
+              <Input
+                type="datetime-local"
+                {...register('meeting_date')}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+                Venue
+              </label>
+              <Input
+                {...register('venue')}
+                placeholder="Meeting location"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center justify-end gap-3">
-          <Button variant="ghost" type="button" onClick={() => navigate(-1)}>Cancel</Button>
-          <Button variant="primary" type="submit" loading={mutation.isPending}>
-            Log &amp; Notify Recipients
+        {/* Recipients */}
+        <div className="space-y-4">
+          <h2 className="text-[16px] font-[600]" style={{ color: 'var(--text-primary)' }}>
+            Recipients
+          </h2>
+          <p className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>
+            Select directorates, groups, individual staff, or other recipients to notify via email
+          </p>
+
+          {selectedRecipients.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {selectedRecipients.map(recipient => (
+                <RecipientPill
+                  key={`${recipient.type}-${recipient.id}`}
+                  name={recipient.name}
+                  type={recipient.type}
+                  onRemove={() => toggleRecipient(recipient)}
+                />
+              ))}
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowRecipientPicker(!showRecipientPicker)}
+            className="w-full"
+          >
+            <Users size={14} className="mr-2" />
+            {showRecipientPicker ? 'Hide' : 'Select'} Recipients ({selectedRecipients.length} selected)
+          </Button>
+
+          {showRecipientPicker && (
+            <RecipientSelector
+              selectedRecipients={selectedRecipients}
+              onToggleRecipient={toggleRecipient}
+            />
+          )}
+        </div>
+
+        {/* Additional Details */}
+        <div className="space-y-4">
+          <h2 className="text-[16px] font-[600]" style={{ color: 'var(--text-primary)' }}>
+            Additional Details
+          </h2>
+
+          <div>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+              Action Required
+            </label>
+            <Textarea
+              {...register('action_required')}
+              placeholder="What action needs to be taken?"
+              rows={3}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
+              Remarks
+            </label>
+            <Textarea
+              {...register('remarks')}
+              placeholder="Additional notes or comments"
+              rows={3}
+            />
+          </div>
+        </div>
+
+        {/* Submit */}
+        <div className="flex justify-end gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => navigate(-1)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? 'Creating...' : 'Create Correspondence'}
           </Button>
         </div>
       </form>

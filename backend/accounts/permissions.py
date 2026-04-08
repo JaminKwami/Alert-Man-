@@ -10,7 +10,7 @@ class IsAdminOrRegistryOfficer(permissions.BasePermission):
     def has_permission(self, request, view):
         if not request.user.is_authenticated:
             return False
-        return request.user.role in ['admin', 'registry_officer', 'directorate_secretary']
+        return request.user.role in ['admin', 'directorate_secretary']
 
 
 class IsAdminOrReadOnly(permissions.BasePermission):
@@ -28,4 +28,4 @@ class CanManageCorrespondence(permissions.BasePermission):
             return False
         if request.method in permissions.SAFE_METHODS:
             return True
-        return request.user.role in ['admin', 'registry_officer', 'directorate_secretary']
+        return request.user.role == 'directorate_secretary'

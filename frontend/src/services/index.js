@@ -63,6 +63,22 @@ export const alertRecipientService = {
   delete: (id) => api.delete(`/directorates/alert-recipients/${id}/`).then(r => r.data),
 }
 
+export const staffService = {
+  list: (params) => api.get('/directorates/staff/', { params }).then(r => r.data),
+  get: (id) => api.get(`/directorates/staff/${id}/`).then(r => r.data),
+  create: (data) => api.post('/directorates/staff/', data).then(r => r.data),
+  update: (id, data) => api.patch(`/directorates/staff/${id}/`, data).then(r => r.data),
+  delete: (id) => api.delete(`/directorates/staff/${id}/`).then(r => r.data),
+}
+
+export const staffGroupService = {
+  list: (params) => api.get('/directorates/staff-groups/', { params }).then(r => r.data),
+  get: (id) => api.get(`/directorates/staff-groups/${id}/`).then(r => r.data),
+  create: (data) => api.post('/directorates/staff-groups/', data).then(r => r.data),
+  update: (id, data) => api.patch(`/directorates/staff-groups/${id}/`, data).then(r => r.data),
+  delete: (id) => api.delete(`/directorates/staff-groups/${id}/`).then(r => r.data),
+}
+
 export const correspondenceService = {
   list: (params) => api.get('/correspondence/', { params }).then(r => r.data),
   get: (id) => api.get(`/correspondence/${id}/`).then(r => r.data),
@@ -95,6 +111,11 @@ export const notificationService = {
   markAllRead: () => api.post('/notifications/mark-all-read/').then(r => r.data),
   delete: (id) => api.delete(`/notifications/${id}/delete/`).then(r => r.data),
   clearRead: () => api.post('/notifications/clear-read/').then(r => r.data),
+
+  // Email Health Monitoring
+  getEmailHealthChecks: (params) => api.get('/notifications/email-health/', { params }).then(r => r.data?.results ?? r.data),
+  getEmailHealthSummary: () => api.get('/notifications/email-health/summary/').then(r => r.data),
+  runEmailHealthCheck: () => api.post('/notifications/email-health/run-check/').then(r => r.data),
 }
 
 export const reportService = {

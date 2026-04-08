@@ -3,8 +3,8 @@ from django.conf import settings
 from .models import Correspondence, Assignment, StatusLog, Attachment, Comment
 from accounts.serializers import UserListSerializer
 from accounts.models import User
-from departments.serializers import DirectorateMinimalSerializer, DivisionMinimalSerializer, AlertRecipientSerializer
-from departments.models import AlertRecipient
+from departments.serializers import DirectorateMinimalSerializer, DivisionMinimalSerializer, AlertRecipientSerializer, StaffMinimalSerializer, StaffGroupSerializer
+from departments.models import AlertRecipient, Staff, StaffGroup, Directorate
 
 
 class CommentSerializer(serializers.ModelSerializer):
@@ -89,7 +89,6 @@ class CorrespondenceListSerializer(serializers.ModelSerializer):
             'status', 'date_received', 'due_date', 'meeting_date', 'venue',
             'division', 'division_name',
             'directorate', 'directorate_name',
-            'recipient_groups',
             'created_by', 'created_by_name',
             'current_assignee_name', 'attachment_count',
             'is_overdue', 'is_archived', 'created_at', 'updated_at'
@@ -107,15 +106,20 @@ class CorrespondenceDetailSerializer(serializers.ModelSerializer):
     created_by_detail = UserListSerializer(source='created_by', read_only=True)
     division_detail = DivisionMinimalSerializer(source='division', read_only=True)
     directorate_detail = DirectorateMinimalSerializer(source='directorate', read_only=True)
-    individual_recipients_detail = UserListSerializer(
-        source='individual_recipients', many=True, read_only=True
+    recipient_staff_detail = StaffMinimalSerializer(
+        source='recipient_staff', many=True, read_only=True
+    )
+    recipient_groups_detail = StaffGroupSerializer(
+        source='recipient_groups', many=True, read_only=True
+    )
+    recipient_directorates_detail = DirectorateMinimalSerializer(
+        source='recipient_directorates', many=True, read_only=True
     )
     alert_recipients_detail = AlertRecipientSerializer(
         source='alert_recipients', many=True, read_only=True
     )
     attachments = AttachmentSerializer(many=True, read_only=True)
     status_logs = StatusLogSerializer(many=True, read_only=True)
-    assignments = AssignmentSerializer(many=True, read_only=True)
     is_overdue = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -127,11 +131,12 @@ class CorrespondenceDetailSerializer(serializers.ModelSerializer):
             'action_required', 'remarks',
             'division', 'division_detail',
             'directorate', 'directorate_detail',
-            'individual_recipients', 'individual_recipients_detail',
-            'recipient_groups',
+            'recipient_staff', 'recipient_staff_detail',
+            'recipient_groups', 'recipient_groups_detail',
+            'recipient_directorates', 'recipient_directorates_detail',
             'alert_recipients', 'alert_recipients_detail',
             'created_by', 'created_by_detail',
-            'attachments', 'status_logs', 'assignments',
+            'attachments', 'status_logs',
             'is_overdue', 'is_archived', 'created_at', 'updated_at'
         ]
         read_only_fields = [
@@ -140,19 +145,24 @@ class CorrespondenceDetailSerializer(serializers.ModelSerializer):
 
 
 class CorrespondenceCreateSerializer(serializers.ModelSerializer):
-    individual_recipients = serializers.PrimaryKeyRelatedField(
-        many=True,
-        queryset=User.objects.filter(is_active=True),
-        required=False,
-    )
-    recipient_groups = serializers.ListField(
-        child=serializers.ChoiceField(choices=['general', 'senior', 'junior']),
-        required=False,
-        default=list,
-    )
     alert_recipients = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=AlertRecipient.objects.filter(is_active=True),
+        required=False,
+    )
+    recipient_staff = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Staff.objects.filter(is_active=True),
+        required=False,
+    )
+    recipient_groups = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=StaffGroup.objects.filter(is_active=True),
+        required=False,
+    )
+    recipient_directorates = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Directorate.objects.filter(is_active=True),
         required=False,
     )
 
@@ -164,42 +174,47 @@ class CorrespondenceCreateSerializer(serializers.ModelSerializer):
             'date_received', 'due_date', 'meeting_date', 'venue',
             'action_required', 'remarks',
             'division', 'directorate',
-            'individual_recipients', 'recipient_groups', 'alert_recipients',
+            'recipient_staff', 'recipient_groups', 'recipient_directorates', 'alert_recipients',
         ]
 
     def create(self, validated_data):
-        recipients = validated_data.pop('individual_recipients', [])
         alert_recipients = validated_data.pop('alert_recipients', [])
+        recipient_staff = validated_data.pop('recipient_staff', [])
+        recipient_groups = validated_data.pop('recipient_groups', [])
+        recipient_directorates = validated_data.pop('recipient_directorates', [])
+
         validated_data['created_by'] = self.context['request'].user
         instance = super().create(validated_data)
-        if recipients:
-            instance.individual_recipients.set(recipients)
+
         if alert_recipients:
             instance.alert_recipients.set(alert_recipients)
+        if recipient_staff:
+            instance.recipient_staff.set(recipient_staff)
+        if recipient_groups:
+            instance.recipient_groups.set(recipient_groups)
+        if recipient_directorates:
+            instance.recipient_directorates.set(recipient_directorates)
+
         return instance
 
     def update(self, instance, validated_data):
-        recipients = validated_data.pop('individual_recipients', None)
         alert_recipients = validated_data.pop('alert_recipients', None)
+        recipient_staff = validated_data.pop('recipient_staff', None)
+        recipient_groups = validated_data.pop('recipient_groups', None)
+        recipient_directorates = validated_data.pop('recipient_directorates', None)
+
         instance = super().update(instance, validated_data)
-        if recipients is not None:
-            instance.individual_recipients.set(recipients)
+
         if alert_recipients is not None:
             instance.alert_recipients.set(alert_recipients)
+        if recipient_staff is not None:
+            instance.recipient_staff.set(recipient_staff)
+        if recipient_groups is not None:
+            instance.recipient_groups.set(recipient_groups)
+        if recipient_directorates is not None:
+            instance.recipient_directorates.set(recipient_directorates)
+
         return instance
-
-
-class AssignCorrespondenceSerializer(serializers.Serializer):
-    assigned_to = serializers.UUIDField(required=False, allow_null=True)
-    assigned_to_directorate = serializers.UUIDField(required=False, allow_null=True)
-    note = serializers.CharField(required=False, allow_blank=True)
-
-    def validate(self, attrs):
-        if not attrs.get('assigned_to') and not attrs.get('assigned_to_directorate'):
-            raise serializers.ValidationError(
-                'Either assigned_to (user) or assigned_to_directorate must be provided.'
-            )
-        return attrs
 
 
 class UpdateStatusSerializer(serializers.Serializer):

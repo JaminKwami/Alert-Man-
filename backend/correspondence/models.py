@@ -26,15 +26,9 @@ class Correspondence(models.Model):
         URGENT = 'urgent', 'Urgent'
 
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Pending'
-        SEEN = 'seen', 'Seen'
-        IN_PROGRESS = 'in_progress', 'In Progress'
-        FORWARDED = 'forwarded', 'Forwarded'
-        AWAITING_RESPONSE = 'awaiting_response', 'Awaiting Response'
-        RESPONDED = 'responded', 'Responded'
+        UPCOMING = 'upcoming', 'Upcoming'
+        ONGOING = 'ongoing', 'Ongoing'
         COMPLETED = 'completed', 'Completed'
-        OVERDUE = 'overdue', 'Overdue'
-        CLOSED = 'closed', 'Closed'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     correspondence_id = models.CharField(max_length=30, unique=True, blank=True)
@@ -43,7 +37,7 @@ class Correspondence(models.Model):
     reference_number = models.CharField(max_length=100, blank=True)
     correspondence_type = models.CharField(max_length=30, choices=Type.choices, default=Type.LETTER)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.UPCOMING)
 
     date_received = models.DateField()
     due_date = models.DateField(null=True, blank=True)
@@ -65,16 +59,28 @@ class Correspondence(models.Model):
         null=True, blank=True,
         related_name='correspondence'
     )
-    individual_recipients = models.ManyToManyField(
-        'accounts.User',
+
+    # New recipient selection system
+    recipient_staff = models.ManyToManyField(
+        'departments.Staff',
         blank=True,
-        related_name='recipient_correspondence',
+        related_name='correspondence_recipients',
+        help_text='Individual staff members to notify'
     )
-    recipient_groups = models.JSONField(
-        default=list,
+    recipient_groups = models.ManyToManyField(
+        'departments.StaffGroup',
         blank=True,
-        help_text='Staff grade groups to notify: ["general"], ["senior"], ["junior"] or any combination',
+        related_name='correspondence_recipients',
+        help_text='Staff groups to notify'
     )
+    recipient_directorates = models.ManyToManyField(
+        'departments.Directorate',
+        blank=True,
+        related_name='correspondence_directorate_recipients',
+        help_text='Entire directorates to notify (all staff)'
+    )
+
+    # Legacy field - keep for backward compatibility
     alert_recipients = models.ManyToManyField(
         'departments.AlertRecipient',
         blank=True,
@@ -104,7 +110,24 @@ class Correspondence(models.Model):
     def save(self, *args, **kwargs):
         if not self.correspondence_id:
             self.correspondence_id = self._generate_id()
+        self.update_status_based_on_meeting()
         super().save(*args, **kwargs)
+
+    def update_status_based_on_meeting(self):
+        """Automatically update status based on meeting date"""
+        from django.utils import timezone
+
+        if not self.meeting_date:
+            return
+
+        now = timezone.now()
+
+        if self.meeting_date > now:
+            # Future meeting
+            self.status = self.Status.UPCOMING
+        elif self.status != self.Status.COMPLETED:
+            # Meeting is happening or has happened but not marked complete
+            self.status = self.Status.ONGOING
 
     def _generate_id(self):
         import datetime
@@ -124,6 +147,29 @@ class Correspondence(models.Model):
     def current_assignee(self):
         assignment = self.assignments.filter(is_active=True).first()
         return assignment.assigned_to if assignment else None
+
+    def get_recipient_emails(self):
+        """
+        Get all unique email addresses that should receive notifications for this correspondence.
+        Combines individual staff, groups, directorates, and legacy alert recipients.
+        """
+        emails = set()
+
+        # Individual staff members
+        emails.update(self.recipient_staff.filter(is_active=True).values_list('email', flat=True))
+
+        # Staff groups (all members)
+        for group in self.recipient_groups.filter(is_active=True):
+            emails.update(group.member_emails)
+
+        # Entire directorates (all active staff)
+        for directorate in self.recipient_directorates.filter(is_active=True):
+            emails.update(directorate.staff_members.filter(is_active=True).values_list('email', flat=True))
+
+        # Legacy alert recipients
+        emails.update(self.alert_recipients.filter(is_active=True).values_list('email', flat=True))
+
+        return list(emails)
 
 
 class Assignment(models.Model):

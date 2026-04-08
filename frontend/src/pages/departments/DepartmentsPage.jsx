@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -20,13 +20,27 @@ function DepartmentModal({ open, onClose, initial }) {
     defaultValues: initial || {},
   })
 
+  // Reset form when initial data changes
+  useEffect(() => {
+    if (initial) {
+      reset(initial)
+    } else {
+      reset({})
+    }
+  }, [initial, reset])
+
   const mutation = useMutation({
-    mutationFn: (data) =>
-      isEdit ? departmentService.update(initial.id, data) : departmentService.create(data),
+    mutationFn: async (data) => {
+      if (isEdit && initial?.id) {
+        return departmentService.update(initial.id, data)
+      } else {
+        return departmentService.create(data)
+      }
+    },
     onSuccess: () => {
+      onClose()
       queryClient.invalidateQueries({ queryKey: ['departments'] })
       addToast({ type: 'success', title: isEdit ? 'Department updated' : 'Department created' })
-      onClose()
     },
     onError: (err) => {
       const msg = err?.response?.data ? JSON.stringify(err.response.data) : 'Could not save department.'

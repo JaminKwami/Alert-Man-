@@ -31,9 +31,9 @@ class LogoutView(APIView):
 
 
 class UserListCreateView(generics.ListCreateAPIView):
-    queryset = User.objects.select_related('directorate').all()
+    queryset = User.objects.select_related('directorate').filter(role__in=['admin', 'directorate_secretary'])
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['role', 'is_active', 'directorate', 'staff_grade']
+    filterset_fields = ['role', 'is_active', 'directorate']
     search_fields = ['full_name', 'email', 'staff_id']
     ordering_fields = ['full_name', 'date_joined', 'role']
     ordering = ['full_name']
@@ -50,7 +50,7 @@ class UserListCreateView(generics.ListCreateAPIView):
 
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = User.objects.select_related('directorate').all()
+    queryset = User.objects.select_related('directorate').filter(role__in=['admin', 'directorate_secretary'])
 
     def get_serializer_class(self):
         if self.request.method in ['PUT', 'PATCH']:

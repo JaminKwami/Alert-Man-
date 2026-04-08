@@ -51,12 +51,10 @@ export function AuthProvider({ children }) {
     logout,
     refreshUser,
     isAdmin: user?.role === 'admin',
-    isRegistryOfficer: user?.role === 'registry_officer',
-    isDirectorateHead: user?.role === 'directorate_head',
     isSecretary: user?.role === 'directorate_secretary',
     canManageUsers: user?.role === 'admin',
-    canAccessManage: ['admin', 'management', 'directorate_head', 'registry_officer'].includes(user?.role),
-    canRegisterCorrespondence: ['admin', 'registry_officer', 'directorate_secretary'].includes(user?.role),
+    canAccessManage: user?.role === 'admin' || user?.role === 'directorate_secretary',
+    canRegisterCorrespondence: user?.role === 'admin' || user?.role === 'directorate_secretary',
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

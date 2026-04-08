@@ -24,11 +24,7 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         ADMIN = 'admin', 'Admin'
-        REGISTRY_OFFICER = 'registry_officer', 'Registry Officer'
         DIRECTORATE_SECRETARY = 'directorate_secretary', 'Directorate Secretary'
-        DIRECTORATE_HEAD = 'directorate_head', 'Directorate Head'
-        STAFF = 'staff', 'Staff / Assigned Officer'
-        MANAGEMENT = 'management', 'Management / Read-only'
 
     class StaffGrade(models.TextChoices):
         GENERAL = 'general', 'General Staff'
@@ -39,7 +35,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True, db_index=True)
     full_name = models.CharField(max_length=200)
     staff_id = models.CharField(max_length=50, blank=True, null=True, unique=True)
-    role = models.CharField(max_length=30, choices=Role.choices, default=Role.STAFF)
+    role = models.CharField(max_length=30, choices=Role.choices, default=Role.DIRECTORATE_SECRETARY)
     staff_grade = models.CharField(
         max_length=20,
         choices=StaffGrade.choices,
@@ -83,14 +79,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.role == self.Role.ADMIN
 
     @property
-    def is_registry_officer(self):
-        return self.role == self.Role.REGISTRY_OFFICER
-
-    @property
     def can_register_correspondence(self):
         return self.role in [
             self.Role.ADMIN,
-            self.Role.REGISTRY_OFFICER,
             self.Role.DIRECTORATE_SECRETARY
         ]
 
@@ -101,3 +92,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def can_manage_directorates(self):
         return self.role == self.Role.ADMIN
+
+    @property
+    def can_manage_staff(self):
+        return self.role in [self.Role.ADMIN, self.Role.DIRECTORATE_SECRETARY]
